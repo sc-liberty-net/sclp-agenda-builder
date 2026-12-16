@@ -37,10 +37,13 @@ export function field(label, value, onInput, opts = {}) {
     id, k: opts.k, type: opts.multiline ? null : (opts.type || 'text'),
     value: value ?? '', placeholder: opts.placeholder, autocomplete: opts.autocomplete || 'off',
     inputmode: opts.inputmode, min: opts.min, rows: opts.rows,
-    // Text boxes save quietly as you type and redraw when you leave them; date and
-    // time pickers have no typing to protect, so they redraw at once.
-    oninput: e => (/^(date|time)$/.test(e.target.type) ? onInput(e.target.value) : quietly(() => onInput(e.target.value))),
+    // Text boxes save quietly as you type and redraw when you leave them. A date picker
+    // closes on one click, so it redraws at once. A time picker stays open across the
+    // hour, minute and AM/PM picks, and a redraw would destroy it mid-pick, so time
+    // saves quietly and redraws only when you leave the box.
+    oninput: e => (e.target.type === 'date' ? onInput(e.target.value) : quietly(() => onInput(e.target.value))),
     onchange: e => { if (!/^(date|time)$/.test(e.target.type)) onInput(e.target.value); },
+    onblur: e => { if (e.target.type === 'time' && !live.drawing) onInput(e.target.value); },
   });
   return h('div', { class: 'field' + (opts.wide ? ' wide' : '') }, h('label', { for: id, text: label }), input,
     opts.hint ? h('small', { class: 'hint', text: opts.hint }) : null);
