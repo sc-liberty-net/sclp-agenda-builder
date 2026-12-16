@@ -1,0 +1,14 @@
+{
+  "name": "SCLP Agenda Builder",
+  "short_name": "SCLP Agenda",
+  "description": "Build a South Carolina Libertarian Party county meeting agenda: timed items, the 24-hour notice, running the meeting, and the minutes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F8",
+  "theme_color": "#00263E",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,12 @@
+/* Print: the agenda (Notice tab) or the minutes (Minutes tab), navy on white. */
+@page { margin: 14mm; }
+body { background: #fff; color: #00263E; font-size: 11pt; }
+.top, .tabs, .rail, .foot, .btn, button, .actions, textarea, input, select, .row, .badge, .say { display: none !important; }
+.page, .wrap { margin: 0; padding: 0; max-width: none; display: block; }
+.panel, main.step { border: 0; padding: 0; margin: 0 0 14pt; }
+.page > .panel:not(.agenda-doc):not(.minutes-panel) { display: none; }
+.agenda-doc > ol > li { break-inside: avoid; border-top-color: #C1C5C8; }
+.agenda-doc h1 { font-size: 22pt; }
+.minutes-panel h1, .minutes-panel .kicker { display: none; }
+.print-only { display: block !important; white-space: pre-wrap; line-height: 1.5; }
+a { color: #00263E; text-decoration: none; }
