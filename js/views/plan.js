@@ -114,23 +114,24 @@ function agenda(s, app) {
     const r = sch.rows[i];
     const auto = itemMinutes({ ...it, mins: null }, s.tags);
     return h('li', { class: 'item' },
-      h('div', { class: 'item-head' },
-        h('button', { type: 'button', class: 'grip', k: `h-${it.id}`, title: 'Drag to move',
-          'aria-label': `Move ${it.title || `item ${i + 1}`}: drag, or press the up and down arrow keys`,
-          onpointerdown: e => startDrag(e, i, to => moveTo(i, to)),
-          onkeydown: e => {
-            const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-            if (d) { e.preventDefault(); moveTo(i, i + d); }
-          } }, '⠿'),
-        h('div', { class: 'when' },
-          h('div', { class: 'when-top' },
-            h('span', { class: 'num', text: `${i + 1}.` }),
-            h('span', { class: 'clock', text: r.start ? clock12(r.start) : '' })),
-          h('label', { class: 'mins' },
-            h('input', { type: 'number', min: 0, inputmode: 'numeric', k: `m-${it.id}`, value: Number.isFinite(it.mins) ? it.mins : '', placeholder: String(auto),
-              'aria-label': `Item ${i + 1} minutes (blank = ${auto} from tag)`,
-              onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); }) }),
-            h('span', { text: 'Min' }))),
+      // Left: the handle, then number, clock time and minutes. Right: everything else.
+      h('button', { type: 'button', class: 'grip', k: `h-${it.id}`, title: 'Drag to move',
+        'aria-label': `Move ${it.title || `item ${i + 1}`}: drag, or press the up and down arrow keys`,
+        onpointerdown: e => startDrag(e, i, to => moveTo(i, to)),
+        onkeydown: e => {
+          const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+          if (d) { e.preventDefault(); moveTo(i, i + d); }
+        } }, '⠿'),
+      h('div', { class: 'when' },
+        h('div', { class: 'when-top' },
+          h('span', { class: 'num', text: `${i + 1}.` }),
+          h('span', { class: 'clock', text: r.start ? clock12(r.start) : '' })),
+        h('label', { class: 'mins' },
+          h('input', { type: 'number', min: 0, inputmode: 'numeric', k: `m-${it.id}`, value: Number.isFinite(it.mins) ? it.mins : '', placeholder: String(auto),
+            'aria-label': `Item ${i + 1} minutes (blank = ${auto} from tag)`,
+            onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); }) }),
+          h('span', { text: 'Min' }))),
+      h('div', { class: 'item-body' }, h('div', { class: 'item-head' },
         h('input', { type: 'text', class: 'title-in', k: `t-${it.id}`, value: it.title, 'aria-label': `Item ${i + 1} title`,
           oninput: e => quietly(() => edit(it.id, x => { x.title = e.target.value; })),
           onchange: e => edit(it.id, x => { x.title = e.target.value; }) }),
@@ -155,7 +156,7 @@ function agenda(s, app) {
           } }),
         button('✕', () => edit(it.id, x => { x.points = x.points.filter(q => q.id !== p.id); }), 'small ghost', { 'aria-label': `Remove point ${pi + 1}` })))),
       it.role === 'next' ? h('small', { class: 'hint', 'data-titlecase': 'off' }, 'The next meeting\'s date fills in here from Next Meeting below.') : null,
-      h('div', { class: 'row' }, button('+ Add Point', () => addPoint(app, it.id), 'small ghost')));
+      h('div', { class: 'row' }, button('+ Add Point', () => addPoint(app, it.id), 'small ghost'))));
   });
 
   const addTag = h('select', { 'aria-label': 'Tag for the new item', k: 'newtag' }, tagOptions('new'));
