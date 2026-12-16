@@ -2,8 +2,61 @@
 import { h, field, quietly, button, download, live } from '../dom.js';
 import { COUNTIES } from '../data/counties.js';
 import { TEMPLATES, fromTemplate, item, point, newId } from '../templates.js';
-import { schedule, itemMinutes, clock12, rollover, prettyDate, insertAt } from '../agenda.js';
+import { schedule, itemMinutes, clock12, rollover, prettyDate, insertAt, moveItem } from '../agenda.js';
 import { exportJson, importJson, newState } from '../store.js';
+
+// Drag an item by its handle. The card moves in the page as you drag and the numbers
+// follow; the agenda is saved and redrawn once, when you let go. A mouse grabs at once.
+// A finger must rest on the handle a moment first, so a stray touch never grabs a card.
+function startDrag(e, from, commit) {
+  if (e.button > 0) return;
+  const grip = e.currentTarget, li = grip.closest('.item'), list = li.parentElement;
+  const startY = e.clientY, home = li.nextElementSibling;
+  let started = false, timer = null, lastY = startY;
+  const renumber = () => [...list.children].forEach((x, n) => { const el = x.querySelector('.num'); if (el) el.textContent = `${n + 1}.`; });
+  // The browser's own scroll anchoring would chase the moving card, so it is off while dragging.
+  const begin = () => { started = true; li.classList.add('dragging'); document.documentElement.style.overflowAnchor = 'none'; navigator.vibrate?.(15); };
+  const mine = ev => ev.pointerId === e.pointerId;
+  const move = ev => {
+    if (!mine(ev)) return;
+    if (!started) { if (Math.abs(ev.clientY - startY) > 8) stop(); return; }
+    ev.preventDefault();
+    // Near the top or bottom edge, scroll the page the way the card is heading.
+    if (ev.clientY < 70 && ev.clientY < lastY) window.scrollBy(0, -14);
+    else if (ev.clientY > window.innerHeight - 70 && ev.clientY > lastY) window.scrollBy(0, 14);
+    lastY = ev.clientY;
+    const before = [...list.children].find(x => x !== li && ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+    if (before) { if (li.nextElementSibling !== before) list.insertBefore(li, before); }
+    else if (list.lastElementChild !== li) list.append(li);
+    renumber();
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', done);
+    document.removeEventListener('pointercancel', cancel);
+  };
+  const done = ev => {
+    if (!mine(ev)) return;
+    stop();
+    if (!started) return;
+    li.classList.remove('dragging'); document.documentElement.style.overflowAnchor = '';
+    const to = [...list.children].indexOf(li);
+    if (to !== from) commit(to);
+  };
+  const cancel = ev => {
+    if (!mine(ev)) return;
+    stop();
+    if (!started) return;
+    li.classList.remove('dragging'); document.documentElement.style.overflowAnchor = '';
+    list.insertBefore(li, home);
+    renumber();
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', done);
+  document.addEventListener('pointercancel', cancel);
+  if (e.pointerType === 'mouse') { e.preventDefault(); begin(); } else timer = setTimeout(begin, 250);
+}
 
 const GROUPS = [['other', 'Stays As Is'], ['new', 'New Business'], ['old', 'Old Business'], ['announce', 'Cleared Each Meeting']];
 
@@ -55,28 +108,35 @@ function agenda(s, app) {
   const tagOptions = sel => [h('option', { value: '', text: 'No Tag (5 Min)' }),
     ...s.tags.map(t => h('option', { value: t.id, text: t.name, selected: t.id === sel }))];
   const edit = (id, fn) => update(st => { const it = st.items.find(x => x.id === id); if (it) fn(it, st); });
-  const move = (i, d) => update(st => { const j = i + d; if (j < 0 || j >= st.items.length) return; [st.items[i], st.items[j]] = [st.items[j], st.items[i]]; });
+  const moveTo = (from, to) => update(st => { st.items = moveItem(st.items, from, to); });
 
   const cards = s.items.map((it, i) => {
     const r = sch.rows[i];
     const auto = itemMinutes({ ...it, mins: null }, s.tags);
     return h('li', { class: 'item' },
       h('div', { class: 'item-head' },
-        h('span', { class: 'clock', text: r.start ? clock12(r.start) : `#${i + 1}` }),
+        h('button', { type: 'button', class: 'grip', k: `h-${it.id}`, title: 'Drag to move',
+          'aria-label': `Move ${it.title || `item ${i + 1}`}: drag, or press the up and down arrow keys`,
+          onpointerdown: e => startDrag(e, i, to => moveTo(i, to)),
+          onkeydown: e => {
+            const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+            if (d) { e.preventDefault(); moveTo(i, i + d); }
+          } }, '⠿'),
+        h('div', { class: 'when' },
+          h('div', { class: 'when-top' },
+            h('span', { class: 'num', text: `${i + 1}.` }),
+            h('span', { class: 'clock', text: r.start ? clock12(r.start) : '' })),
+          h('label', { class: 'mins' },
+            h('input', { type: 'number', min: 0, inputmode: 'numeric', k: `m-${it.id}`, value: Number.isFinite(it.mins) ? it.mins : '', placeholder: String(auto),
+              'aria-label': `Item ${i + 1} minutes (blank = ${auto} from tag)`,
+              onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); }) }),
+            h('span', { text: 'Min' }))),
         h('input', { type: 'text', class: 'title-in', k: `t-${it.id}`, value: it.title, 'aria-label': `Item ${i + 1} title`,
           oninput: e => quietly(() => edit(it.id, x => { x.title = e.target.value; })),
           onchange: e => edit(it.id, x => { x.title = e.target.value; }) }),
         h('select', { class: 'tag-in', k: `g-${it.id}`, 'aria-label': `Item ${i + 1} tag`, onchange: e => edit(it.id, x => { x.tag = e.target.value; }) }, tagOptions(it.tag)),
-        h('label', { class: 'mins' },
-          h('input', { type: 'number', min: 0, inputmode: 'numeric', k: `m-${it.id}`, value: Number.isFinite(it.mins) ? it.mins : '', placeholder: String(auto),
-            'aria-label': `Item ${i + 1} minutes (blank = ${auto} from tag)`,
-            onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); }) }),
-          h('span', { text: 'Min' })),
-        h('div', { class: 'item-tools' },
-          button('▲', () => move(i, -1), 'small ghost', { 'aria-label': `Move ${it.title} up`, disabled: i === 0 }),
-          button('▼', () => move(i, 1), 'small ghost', { 'aria-label': `Move ${it.title} down`, disabled: i === s.items.length - 1 }),
-          button('✕', () => { if (!it.points.length || confirm(`Remove "${it.title}" and its points?`)) update(st => { st.items = st.items.filter(x => x.id !== it.id); }); },
-            'small ghost', { 'aria-label': `Remove ${it.title}` }))),
+        button('✕', () => { if (!it.points.length || confirm(`Remove "${it.title}" and its points?`)) update(st => { st.items = st.items.filter(x => x.id !== it.id); }); },
+          'small ghost remove', { 'aria-label': `Remove ${it.title}` })),
       Number.isFinite(it.mins) ? h('small', { class: 'hint override', 'data-titlecase': 'off' }, `Set by hand. The tag would give ${auto} min. `,
         h('button', { type: 'button', class: 'linkish', onclick: () => edit(it.id, x => { x.mins = null; }) }, 'Use The Tag Time')) : null,
       h('ul', { class: 'points' }, it.points.map((p, pi) => h('li', {},
@@ -115,7 +175,7 @@ function agenda(s, app) {
         update(st => { st.items.splice(insertAt(st.items, st.tags, tag), 0, created); });
         app.afterRender(() => document.querySelector(`[data-k="t-${created.id}"]`)?.select());
       })),
-    h('p', { class: 'hint', text: 'A committee item goes in after the other reports; anything else after items with the same tag, or before Call Of Next Meeting. Use ▲ ▼ to move it. Press Enter in a point to start the next one.' }));
+    h('p', { class: 'hint', text: 'A committee item goes in after the other reports; anything else after items with the same tag, or before Call Of Next Meeting. Drag ⠿ to move an item, or select ⠿ and use the arrow keys. Press Enter in a point to start the next one.' }));
 }
 
 function setPoint(edit, itemId, pointId, text) {

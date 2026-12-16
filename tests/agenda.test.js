@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   itemMinutes, addMinutes, clock12, schedule, noticeStatus, quorumNeeded,
-  agendaText, rollover, minutesText, insertAt,
+  agendaText, rollover, minutesText, insertAt, moveItem,
 } from '../js/agenda.js';
 import { DEFAULT_TAGS, fromTemplate } from '../js/templates.js';
 import { newState } from '../js/store.js';
@@ -159,4 +159,15 @@ test('minutes record real start times, notes, motions and attendance', () => {
   assert.match(m, /Discussed the booth\./);
   assert.match(m, /Motion by Ann Smith, seconded by Bob Jones: Spend \$150 on a booth\. Passed\./);
   assert.match(m, /adjourned at 7:40 PM/);
+});
+
+test('moving an item puts it at the new place and keeps the rest in order', () => {
+  const ids = items => items.map(x => x.id).join('');
+  const list = ['a', 'b', 'c', 'd'].map(id => ({ id }));
+  assert.equal(ids(moveItem(list, 0, 2)), 'bcad');
+  assert.equal(ids(moveItem(list, 3, 0)), 'dabc');
+  assert.equal(ids(moveItem(list, 1, 1)), 'abcd');
+  assert.equal(ids(moveItem(list, 0, -1)), 'abcd', 'off the top: no change');
+  assert.equal(ids(moveItem(list, 3, 4)), 'abcd', 'off the bottom: no change');
+  assert.equal(ids(list), 'abcd', 'the original list is left alone');
 });

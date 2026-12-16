@@ -30,6 +30,14 @@ export function insertAt(items, tags, tagId) {
   return close < 0 ? items.length : close;
 }
 
+// A copy of the list with the item at `from` moved to `to`; a move off either end does nothing.
+export function moveItem(items, from, to) {
+  const out = items.slice();
+  if (from < 0 || from >= out.length || to < 0 || to >= out.length) return out;
+  out.splice(to, 0, ...out.splice(from, 1));
+  return out;
+}
+
 export function addMinutes(hhmm, mins) {
   const [h, m] = hhmm.split(':').map(Number);
   const t = ((h * 60 + m + mins) % 1440 + 1440) % 1440;
