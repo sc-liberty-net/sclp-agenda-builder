@@ -19,17 +19,33 @@ export async function copyText(text, btn) {
   setTimeout(() => { btn.textContent = was; }, 2000);
 }
 
+const MAX_LINK = 1800;
+const PASTE_NOTE = '[The agenda is copied: paste it here, replacing this line.]';
+
 export function render(root, s, { update, go }) {
   const m = s.meeting, st = noticeStatus(m);
   const subject = `${m.county ? m.county + ' County: ' : ''}${m.title || 'Meeting'} — ${when(m.date, m.time)}`;
   const to = people(m.recipients).join(',');
-  const mailtoFor = list => `mailto:?bcc=${encodeURIComponent(list)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(noticeBody(s))}`;
-  const mailto = mailtoFor(to);
+  // Some mail apps cut off a link longer than about 2,000 characters. A longer agenda is
+  // put on the clipboard instead, and the email asks to paste it in.
+  const mailtoFor = list => {
+    const link = body => `mailto:?bcc=${encodeURIComponent(list)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const full = link(noticeBody(s));
+    return full.length <= MAX_LINK ? { href: full, long: false } : { href: link(PASTE_NOTE), long: true };
+  };
+  const mailto = mailtoFor(to).href;
+  const tooLong = h('p', { class: 'warn-text', role: 'status', hidden: true });
   // Addresses typed and then clicked straight away aren't saved into the page yet,
   // so the link is rebuilt from the box at the moment of the click.
   const freshMailto = e => {
     const box = document.querySelector('[data-k="recipients"]');
-    if (box) e.currentTarget.href = mailtoFor(people(box.value).join(','));
+    const { href, long } = mailtoFor(box ? people(box.value).join(',') : to);
+    e.currentTarget.href = href;
+    if (long) {
+      navigator.clipboard?.writeText(noticeBody(s)).catch(() => {});
+      tooLong.hidden = false;
+      tooLong.textContent = 'This agenda is too long to fit in an email link, so it has been copied. Paste it into the email where it says to.';
+    }
   };
 
   const status = {
@@ -51,6 +67,7 @@ export function render(root, s, { update, go }) {
         h('a', { class: 'btn primary', href: mailto, target: '_blank', rel: 'noopener', onclick: freshMailto }, 'Email The Notice ↗'),
         button('Copy Agenda Text', e => copyText(noticeBody(s), e.currentTarget)),
         button('Print Agenda', () => window.print())),
+      tooLong,
       h('div', { class: 'row' },
         button('Download Agenda (PDF)', e => savePdf(agendaBlocks(s), fileName('agenda', m, 'pdf'), e.currentTarget)),
         button('Download Agenda (Word)', () => saveDocx(agendaBlocks(s), fileName('agenda', m, 'docx')))),

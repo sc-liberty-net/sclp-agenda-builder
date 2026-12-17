@@ -1,6 +1,6 @@
 // Keeps the agenda builder working with no Wi-Fi once it has been opened.
 // Bump CACHE on every release so devices pick up the new files.
-const CACHE = 'sclp-agenda-v9';
+const CACHE = 'sclp-agenda-v11';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/agenda.css', 'css/print.css',

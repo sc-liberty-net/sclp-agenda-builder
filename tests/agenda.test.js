@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   itemMinutes, addMinutes, clock12, schedule, noticeStatus, quorumNeeded,
   agendaText, rollover, minutesText, insertAt, moveItem, liveIndex, setLive,
+  showIn, readIn,
 } from '../js/agenda.js';
 import { DEFAULT_TAGS, fromTemplate } from '../js/templates.js';
 import { newState } from '../js/store.js';
@@ -206,4 +207,55 @@ test('minutes with a decimal are rounded, so clock times stay whole minutes', ()
   assert.equal(sch.rows[1].start, '19:02');
   assert.equal(sch.total, 4);
   assert.equal(itemMinutes({ ...it, mins: null }, [{ id: 'new', base: 1.5, perPoint: 0 }]), 2);
+});
+
+test('an item can be at most 600 minutes, and a plan running past midnight is flagged', () => {
+  const it = { id: 'a', title: 'A', tag: 'new', mins: 2000, points: [] };
+  assert.equal(itemMinutes(it, tags), 600);
+  assert.equal(schedule([it], tags, '19:00').pastMidnight, true);
+  assert.equal(schedule([{ ...it, mins: 30 }], tags, '19:00').pastMidnight, false);
+});
+
+test('an untitled item reads "(Untitled)" in the minutes, as in the agenda', () => {
+  const s = fromTemplate(newState(), 'committee');
+  s.items[1].title = '';
+  s.live.startedAt = '19:00';
+  s.live.stamps[s.items[1].id] = '19:05';
+  assert.match(minutesText(s), /7:05 PM — \(Untitled\)\n/);
+});
+
+test('with no meeting date, the place stays in the minutes heading', () => {
+  const s = fromTemplate(newState(), 'committee');
+  Object.assign(s.meeting, { date: '', place: 'Main Library' });
+  const head = minutesText(s).split('\n\n')[0].split('\n');
+  assert.equal(head.at(-1), 'Main Library');
+});
+
+test('under Rule 10(c) the quorum line says those present are the quorum, whatever the member count', () => {
+  const s = fromTemplate(newState(), 'committee');
+  Object.assign(s.live, { members: 0, reduced: true, present: 'Ann, Bo' });
+  const text = minutesText(s);
+  assert.doesNotMatch(text, /of 0/);
+  assert.match(text, /Quorum: those present \(2\), under Rule 10\(c\)/);
+});
+
+test('with no date, the next agenda doesn\'t keep naming older minutes', () => {
+  const s = fromTemplate(newState(), 'committee');
+  const mins = s.items.find(it => it.role === 'minutes');
+  mins.points = [{ id: 'm', text: 'Minutes Of Thursday, March 4, 2027', done: false }];
+  s.meeting.date = '';
+  const next = rollover(s).items.find(it => it.role === 'minutes');
+  assert.doesNotMatch(next.points.map(p => p.text).join(' '), /March 4/);
+});
+
+test('an item\'s minutes show in minutes or hours, and hours read back as minutes', () => {
+  assert.equal(showIn(90, 'min'), '90');
+  assert.equal(showIn(90, 'h'), '1.5');
+  assert.equal(showIn(20, 'h'), '0.33');
+  assert.equal(showIn(null, 'h'), '');
+  assert.equal(readIn('1.5', 'h'), 90);
+  assert.equal(readIn('2', 'min'), 2);
+  assert.equal(readIn('', 'h'), null);
+  assert.equal(readIn('20', 'h'), 600);
+  assert.equal(readIn('-3', 'min'), 0);
 });

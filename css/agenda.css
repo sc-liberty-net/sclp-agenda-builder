@@ -4,6 +4,8 @@ input[type=url]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0
 .btn.ghost { background: var(--panel); color: var(--ink); border-color: var(--line); }
 .btn.ghost:hover:not([disabled]) { border-color: var(--gold); }
 .linkish { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.linkish.tap { min-height: 44px; padding: 0 6px; display: inline-flex; align-items: center; }
+.warn-text { margin-top: 6px; padding: 4px 8px; border-left: 4px solid var(--warn); background: #FFF3DD; color: var(--ink); font-weight: 600; }
 
 /* First run: pick a layout */
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
@@ -14,8 +16,15 @@ input[type=url]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0
 
 /* Agenda items */
 .items { list-style: none; margin: 0; padding: 0; }
-.item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: grid; grid-template-columns: 30px 134px minmax(0, 1fr); column-gap: 8px; align-items: start; }
-.item-body { min-width: 0; }
+/* Left column: handle and number on top, the time box under the handle, then its note. */
+.item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: grid;
+  grid-template-columns: 30px 134px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start;
+  grid-template-areas: "grip when body" "mins mins body" "note note body"; }
+.item > .grip { grid-area: grip; }
+.item > .when-top { grid-area: when; }
+.item > .mins { grid-area: mins; margin-top: 6px; }
+.item > .override { grid-area: note; margin-top: 4px; line-height: 1.35; }
+.item-body { grid-area: body; min-width: 0; }
 .item-body > * + * { margin-top: 8px; }
 .item-head { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 8px; align-items: start; }
 .grip { font: inherit; font-size: 22px; line-height: 1; width: 30px; min-height: 46px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -28,16 +37,21 @@ input[type=url]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0
 .items.sorting > .item.dragging { transition: none; }
 .item.settling { position: relative; z-index: 2; border-color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .items.sorting > .item { transition: none; } }
-.when { display: flex; flex-direction: column; gap: 6px; }
 .when-top { min-height: 46px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .num { font-weight: 600; font-size: 15px; color: var(--ink); min-width: 24px; }
-.when .mins { padding-left: 30px; }
 .clock { font-weight: 600; font-size: 15px; color: var(--muted); white-space: nowrap; }
 .item-head .title-in { font-weight: 500; }
 .mins { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); }
 .mins input { text-align: center; padding: 8px 4px; width: 64px; }
+/* The unit works like a two-step ticker: click, or press up or down, to flip Min and Hours. */
+.mins .unit { font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); border: 1.5px solid var(--line); border-radius: 9px;
+  min-height: 46px; min-width: 76px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; }
+.mins .unit:hover { border-color: var(--gold); }
+.mins .unit:focus-visible { border-color: var(--ink); outline: none; box-shadow: 0 0 0 3px rgba(255,198,0,.55); }
+.mins .unit .arrows { display: inline-block; width: 9px; font-size: 9px; line-height: 10px; text-align: center; color: var(--muted); word-break: break-all; }
 .item-head .remove { min-width: 38px; min-height: 46px; justify-content: center; padding: 6px 8px; }
-.points { list-style: none; margin: 0; padding: 0; }
+.points { list-style: none; margin: 0; padding: 0 0 0 28px; }
+.add-point { padding-left: 28px; }
 .points li { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .points .dot { color: var(--muted); }
 .points input { min-height: 40px; padding: 7px 10px; font-size: 16px; }
@@ -81,13 +95,14 @@ details.tags[open] summary::after { content: ' ▲'; }
 .card .check + .check { margin-top: 8px; }
 
 @media (max-width: 760px) {
-  .item { grid-template-columns: 30px minmax(0, 1fr); row-gap: 8px; }
-  .item-body { grid-column: 1 / -1; }
+  .item { grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: none; column-gap: 8px;
+    grid-template-areas: "grip when" "mins mins" "note note" "body body"; }
+  .item > .mins { margin-top: 4px; }
+  .item-body { margin-top: 8px; }
   .item-head { grid-template-columns: minmax(0, 1fr) auto; }
-  .when { flex-direction: row; align-items: center; gap: 12px; }
   .item-head .tag-in { grid-column: 1 / -1; }
   .item-head .remove { grid-row: 1; grid-column: 2; }
-  .when .mins { padding-left: 0; }
+  .points, .add-point { padding-left: 20px; }
   .add-item select { width: 100%; }
   .tagtable thead { display: none; }
   .tagtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }

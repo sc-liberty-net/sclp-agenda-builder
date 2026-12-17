@@ -1,7 +1,7 @@
 // Meeting tab: run the meeting on the night. Each item is stamped with the clock time
 // it starts; notes, finished points and motions go straight into the minutes.
 import { h, field, checkbox, quietly, button, nowHHMM } from '../dom.js';
-import { schedule, clock12, itemMinutes, quorumNeeded, people, motionLine, filled, liveIndex, setLive } from '../agenda.js';
+import { schedule, clock12, itemMinutes, quorumNeeded, people, motionLine, filled, liveIndex, setLive, titleOf } from '../agenda.js';
 
 const minsSince = hhmm => {
   const [h_, m] = hhmm.split(':').map(Number);
@@ -36,14 +36,14 @@ export function render(root, s, app) {
 function rail(s, { update }) {
   const L = s.live, sch = schedule(s.items, s.tags, s.meeting.time);
   const open = h('aside', { class: 'rail' });
-  const bar = h('button', { type: 'button', class: 'railbar', onclick: () => open.classList.toggle('open') },
-    h('span', { text: L.startedAt ? `${liveIndex(s) + 1}. ${s.items[liveIndex(s)]?.title || ''}` : 'Agenda' }), h('span', { text: 'All Items ▼' }));
+  const bar = h('button', { type: 'button', class: 'railbar', 'aria-expanded': 'false', onclick: e => e.currentTarget.setAttribute('aria-expanded', String(open.classList.toggle('open'))) },
+    h('span', { text: L.startedAt ? `${liveIndex(s) + 1}. ${titleOf(s.items[liveIndex(s)])}` : 'Agenda' }), h('span', { text: 'All Items ▼' }));
   open.append(bar, h('ol', {}, s.items.map((it, i) => {
     const cls = L.startedAt && i === liveIndex(s) ? 'now' : L.stamps[it.id] ? 'done' : '';
     return h('li', { class: cls }, h('button', { type: 'button',
       onclick: () => update(st => { if (!st.live.startedAt) return; jump(st, i); }) },
       h('span', { class: 'n', text: i + 1 }),
-      h('span', { text: it.title }),
+      h('span', { text: titleOf(it) }),
       h('small', { text: L.stamps[it.id] ? clock12(L.stamps[it.id]) : sch.rows[i].start ? clock12(sch.rows[i].start) : '' })));
   })));
   return open;
@@ -71,7 +71,8 @@ function attendance(s, update) {
     h('div', { 'data-titlecase': 'off' }, checkbox('Two properly noticed meetings in a row had no quorum, so those present are a quorum (Rule 10(c))', L.reduced,
       v => update(x => { x.live.reduced = v; }), { k: 'reduced' })),
     h('p', { class: 'result' }, need
-      ? `Quorum is ${need} (one-third of ${L.members}${L.reduced ? ', reduced under Rule 10(c)' : ''}). ${here} here: ${here >= need ? 'quorum present ✓' : 'no quorum yet: no votes can be taken'}.`
+      ? (L.reduced ? `Under Rule 10(c), those present are a quorum. ${here} here${here ? ': quorum present ✓' : ': enter who\'s here'}.`
+        : `Quorum is ${need} (one-third of ${L.members}). ${here} here: ${here >= need ? 'quorum present ✓' : 'no quorum yet: no votes can be taken'}.`)
       : 'Enter the number of voting members to check quorum: one-third of them (Rule 10(b)).'));
 }
 
@@ -102,9 +103,13 @@ function current(s, { update, go }) {
   return [
     h('div', { class: 'kicker' }, `Item ${i + 1} Of ${s.items.length}`,
       L.endedAt ? ` · Adjourned ${clock12(L.endedAt)}` : ''),
-    h('h1', { text: it.title }),
+    h('h1', { text: titleOf(it) }),
+    // The times are stamped by a tap, so they can be corrected or cleared here: a wrong tap
+    // on the item list mustn't leave a false time in the minutes.
     h('div', { class: 'clockline' },
-      h('span', {}, `Started ${clock12(L.stamps[it.id] || '')}`),
+      field('Started At', L.stamps[it.id] || '', v => update(st => { if (v) st.live.stamps[it.id] = v; else delete st.live.stamps[it.id]; }),
+        { k: `st-${it.id}`, type: 'time' }),
+      L.endedAt ? field('Adjourned At', L.endedAt, v => update(st => { st.live.endedAt = v; }), { k: 'ended', type: 'time' }) : null,
       L.stamps[it.id] ? h('span', { class: 'used', 'data-since': L.stamps[it.id], 'data-of': itemMinutes(it, s.tags) }) : null),
     filled(it).length ? h('div', { class: 'card', 'data-titlecase': 'off' },
       h('h3', { text: 'Points' }),

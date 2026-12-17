@@ -7,12 +7,22 @@ const UNTAGGED_MINUTES = 5;
 
 // Bullet points with words in them; a blank one adds no time and never prints.
 export const filled = it => (it.points || []).filter(p => (p.text || '').trim());
+export const titleOf = it => (it?.title || '').trim() || '(Untitled)';
+
+// No item runs longer than ten hours: a mistyped 2000 can't wreck the whole plan.
+export const MAX_MINUTES = 600;
+
+// An item's time is kept in minutes; the box can show it in minutes or in hours.
+export const showIn = (mins, unit) => mins == null || mins === '' ? '' :
+  unit === 'h' ? String(Math.round(mins / 60 * 100) / 100) : String(mins);
+export const readIn = (value, unit) => String(value).trim() === '' ? null :
+  Math.min(MAX_MINUTES, Math.max(0, Math.round(Number(value) * (unit === 'h' ? 60 : 1))));
 
 export function itemMinutes(it, tags) {
-  if (Number.isFinite(it.mins) && it.mins >= 0) return Math.round(it.mins);
+  if (Number.isFinite(it.mins) && it.mins >= 0) return Math.min(MAX_MINUTES, Math.round(it.mins));
   const t = tags.find(x => x.id === it.tag);
   if (!t) return UNTAGGED_MINUTES;
-  return Math.round(Number(t.base || 0) + Number(t.perPoint || 0) * filled(it).length);
+  return Math.min(MAX_MINUTES, Math.round(Number(t.base || 0) + Number(t.perPoint || 0) * filled(it).length));
 }
 
 // Where a new item with this tag belongs: a committee report goes after the last
@@ -51,6 +61,8 @@ export function setLive(st, i) {
   st.live.currentId = st.items[i]?.id || '';
 }
 
+const toMins = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+
 export function addMinutes(hhmm, mins) {
   const [h, m] = hhmm.split(':').map(Number);
   const t = ((h * 60 + m + Math.round(mins)) % 1440 + 1440) % 1440;
@@ -72,7 +84,8 @@ export function schedule(items, tags, start) {
     total += mins;
     return row;
   });
-  return { rows, end: at, total };
+  // Flag a plan whose end wraps past midnight, so the screen can warn about it.
+  return { rows, end: at, total, pastMidnight: Boolean(start) && toMins(start) + total >= 1440 };
 }
 
 const parseDate = d => { const [y, m, day] = d.split('-').map(Number); return new Date(y, m - 1, day); };
@@ -162,7 +175,8 @@ export function rollover(state) {
     old.points.push(...carried.map(p => ({ ...p, id: newId('p'), done: false })));
   }
   const mins = s.items.find(it => it.role === 'minutes');
-  if (mins && state.meeting.date) mins.points = [point(`Minutes Of ${prettyDate(state.meeting.date, false)}`)];
+  // With no date to name, an older "Minutes Of …" point would name the wrong meeting.
+  if (mins) mins.points = [point(state.meeting.date ? `Minutes Of ${prettyDate(state.meeting.date, false)}` : 'Minutes Of The Last Meeting')];
 
   const n = s.meeting.next || {};
   s.meeting.date = n.date || '';
@@ -184,7 +198,8 @@ export function motionLine(mo) {
 
 export function minutesText(state) {
   const m = state.meeting, L = state.live;
-  const out = ['MINUTES — DRAFT', orgName(m), m.title || 'Meeting', prettyDate(m.date)];
+  const out = ['MINUTES — DRAFT', orgName(m), m.title || 'Meeting'];
+  if (m.date) out.push(prettyDate(m.date));
   if (m.place) out.push(m.place);
   out.push('');
   out.push(L.startedAt
@@ -193,11 +208,13 @@ export function minutesText(state) {
   const present = people(L.present);
   if (present.length) out.push(`Present (${present.length}): ${present.join(', ')}`);
   const need = quorumNeeded(Number(L.members), L.reduced);
-  if (need) out.push(`Quorum (${need} of ${L.members}${L.reduced ? ', members present under Rule 10(c)' : ''}): ${present.length >= need ? 'present' : 'NOT present'}`);
+  if (L.reduced) out.push(`Quorum: those present (${present.length}), under Rule 10(c)`);
+  else if (need) out.push(`Quorum (${need} of ${L.members}): ${present.length >= need ? 'present' : 'NOT present'}`);
   out.push('');
   for (const it of state.items) {
     const at = L.stamps[it.id];
-    out.push(at ? `${clock12(at)} — ${it.title}` : `${it.title}${L.startedAt ? ' (not reached)' : ''}`);
+    const title = titleOf(it);
+    out.push(at ? `${clock12(at)} — ${title}` : `${title}${L.startedAt ? ' (not reached)' : ''}`);
     for (const p of filled(it)) out.push(`   • ${p.text}${p.done ? ' (done)' : ''}`);
     if (it.role === 'next' && nextLine(m)) out.push(`   • Next meeting: ${nextLine(m)}`);
     const note = (L.notes[it.id] || '').trim();

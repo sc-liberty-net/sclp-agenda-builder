@@ -6,7 +6,8 @@ const NAVY = '00263E', MUTED = '54565A', RULE = 'C1C5C8';
 const TEXT_W = 10080; // US Letter, 0.75 inch margins, in twentieths of a point
 const TIME_TAB = 1560;
 
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Control characters (from a paste) aren't allowed in XML and would make Word refuse the file.
+const esc = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function run(text, { b = false, sz = 21, color = NAVY, caps = false, spacing = 0 } = {}) {
   const props = `${b ? '<w:b/>' : ''}${caps ? '<w:caps/>' : ''}<w:color w:val="${color}"/>${spacing ? `<w:spacing w:val="${spacing}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`;

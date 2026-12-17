@@ -136,6 +136,14 @@ test('no line of a PDF starts left of the margin, however long the heading lines
   }
 });
 
+test('hidden control characters pasted into text never reach the Word file', () => {
+  const s = planned();
+  s.items[1].title = 'Budget\u000b Report\u000c\u0001';
+  const doc = unzip(buildDocx(agendaBlocks(s)))['word/document.xml'];
+  assert.doesNotMatch(doc, /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
+  assert.match(doc, /Budget Report/);
+});
+
 test('a heading line starting "Minutes" in any case is read as the small heading', () => {
   assert.equal(minutesBlocks('Minutes — Draft\nOrg\nTitle\n\nBody.')[0].t, 'kicker');
 });

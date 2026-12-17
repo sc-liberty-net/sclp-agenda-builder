@@ -2,7 +2,7 @@
 import { h, field, quietly, button, download, live } from '../dom.js';
 import { COUNTIES } from '../data/counties.js';
 import { TEMPLATES, fromTemplate, item, point, newId } from '../templates.js';
-import { schedule, itemMinutes, clock12, rollover, prettyDate, insertAt, moveItem } from '../agenda.js';
+import { schedule, itemMinutes, clock12, rollover, prettyDate, insertAt, moveItem, filled, MAX_MINUTES, showIn, readIn } from '../agenda.js';
 import { exportJson, importJson, newState } from '../store.js';
 import { startDrag, snapshot, slideFrom } from '../reorder.js';
 import { agendaBlocks, fileName } from '../docmodel.js';
@@ -20,7 +20,7 @@ export function render(root, s, app) {
   page.append(details(s, update), agenda(s, app), nextMeeting(s, update), tagsPanel(s, update), files(s, app));
 }
 
-function chooser(s, { update }) {
+function chooser(s, { update, replaceState }) {
   return h('section', { class: 'panel' },
     h('div', { class: 'kicker', text: 'New Agenda' }),
     h('h1', { text: 'Start From A Standard Layout' }),
@@ -28,7 +28,9 @@ function chooser(s, { update }) {
     h('div', { class: 'choices' }, Object.entries(TEMPLATES).map(([key, t]) =>
       h('button', { type: 'button', class: 'choice', 'data-titlecase': 'off', onclick: () => update(st => fromTemplate(st, key)) },
         h('b', { text: t.label }), h('span', { text: t.note }),
-        h('small', { text: t.items().map(i => i.title).join(' · ') })))));
+        h('small', { text: t.items().map(i => i.title).join(' · ') })))),
+    h('p', { class: 'muted' }, 'Or open an agenda file (JSON) another officer sent you, or one you saved before.'),
+    h('div', { class: 'row' }, openFile(replaceState)));
 }
 
 function details(s, update) {
@@ -59,10 +61,12 @@ function agenda(s, app) {
     ...s.tags.map(t => h('option', { value: t.id, text: t.name, selected: t.id === sel }))];
   const edit = (id, fn) => update(st => { const it = st.items.find(x => x.id === id); if (it) fn(it, st); });
   const moveTo = (from, to) => update(st => { st.items = moveItem(st.items, from, to); });
+  const flip = id => edit(id, x => { if (x.unit === 'h') delete x.unit; else x.unit = 'h'; });
 
   const cards = s.items.map((it, i) => {
     const r = sch.rows[i];
     const auto = itemMinutes({ ...it, mins: null }, s.tags);
+    const unit = it.unit === 'h' ? 'h' : 'min', hrs = unit === 'h';
     return h('li', { class: 'item' },
       // Left: the handle, then number, clock time and minutes. Right: everything else.
       h('button', { type: 'button', class: 'grip', k: `h-${it.id}`, title: 'Drag to move',
@@ -82,26 +86,33 @@ function agenda(s, app) {
             const g = document.querySelector(`[data-k="${k}"]`);
             g?.focus({ preventScroll: true });
             g?.scrollIntoView({ block: 'nearest' });
+            const say = document.getElementById('say');
+            if (say) say.textContent = `${it.title || 'Item'} moved to number ${i + d + 1} of ${s.items.length}.`;
           });
         } }, '⠿'),
-      h('div', { class: 'when' },
-        h('div', { class: 'when-top' },
-          h('span', { class: 'num', text: `${i + 1}.` }),
-          h('span', { class: 'clock', text: r.start ? clock12(r.start) : '' })),
-        h('label', { class: 'mins' },
-          h('input', { type: 'number', min: 0, inputmode: 'numeric', k: `m-${it.id}`, value: Number.isFinite(it.mins) ? it.mins : '', placeholder: String(auto),
-            'aria-label': `Item ${i + 1} minutes (blank = ${auto} from tag)`,
-            onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); }) }),
-          h('span', { text: 'Min' }))),
+      h('div', { class: 'when-top' },
+        h('span', { class: 'num', text: `${i + 1}.` }),
+        h('span', { class: 'clock', text: r.start ? clock12(r.start) : '' })),
+      // The time box sits under the handle; its unit flips between minutes and hours.
+      h('div', { class: 'mins' },
+        h('input', { type: 'number', min: 0, step: hrs ? 0.25 : 1, inputmode: hrs ? 'decimal' : 'numeric', k: `m-${it.id}`,
+          value: showIn(Number.isFinite(it.mins) ? it.mins : null, unit), placeholder: showIn(auto, unit),
+          'aria-label': `Item ${i + 1} ${hrs ? 'hours' : 'minutes'} (blank = ${auto} min from tag)`,
+          onchange: e => edit(it.id, x => { x.mins = readIn(e.target.value, unit); }) }),
+        h('button', { type: 'button', class: 'unit', k: `u-${it.id}`, title: 'Switch between minutes and hours',
+          'aria-label': `Item ${i + 1} time in ${hrs ? 'hours' : 'minutes'}: press to switch`,
+          onclick: () => flip(it.id),
+          onkeydown: e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); flip(it.id); } } },
+          h('span', { text: hrs ? 'Hours' : 'Min' }), h('span', { class: 'arrows', 'aria-hidden': 'true', text: '▲▼' }))),
+      Number.isFinite(it.mins) ? h('small', { class: 'hint override', 'data-titlecase': 'off' }, `Set by hand. The tag would give ${auto} min. `,
+        h('button', { type: 'button', class: 'linkish tap', onclick: () => edit(it.id, x => { x.mins = null; }) }, 'Use The Tag Time')) : null,
       h('div', { class: 'item-body' }, h('div', { class: 'item-head' },
         h('input', { type: 'text', class: 'title-in', k: `t-${it.id}`, value: it.title, 'aria-label': `Item ${i + 1} title`,
           oninput: e => quietly(() => edit(it.id, x => { x.title = e.target.value; })),
           onchange: e => edit(it.id, x => { x.title = e.target.value; }) }),
         h('select', { class: 'tag-in', k: `g-${it.id}`, 'aria-label': `Item ${i + 1} tag`, onchange: e => edit(it.id, x => { x.tag = e.target.value; }) }, tagOptions(it.tag)),
-        button('✕', () => { if (!it.points.length || confirm(`Remove "${it.title}" and its points?`)) update(st => { st.items = st.items.filter(x => x.id !== it.id); }); },
-          'small ghost remove', { 'aria-label': `Remove ${it.title}` })),
-      Number.isFinite(it.mins) ? h('small', { class: 'hint override', 'data-titlecase': 'off' }, `Set by hand. The tag would give ${auto} min. `,
-        h('button', { type: 'button', class: 'linkish', onclick: () => edit(it.id, x => { x.mins = null; }) }, 'Use The Tag Time')) : null,
+        button('✕', () => { if ((!(it.title || '').trim() && !filled(it).length) || confirm(filled(it).length ? `Remove "${it.title || `item ${i + 1}`}" and its points?` : `Remove "${it.title}"?`)) update(st => { st.items = st.items.filter(x => x.id !== it.id); }); },
+          'small ghost remove', { 'aria-label': `Remove ${(it.title || '').trim() || `item ${i + 1}`}` })),
       h('ul', { class: 'points' }, it.points.map((p, pi) => h('li', {},
         h('span', { class: 'dot', 'aria-hidden': 'true', text: '•' }),
         h('input', { type: 'text', k: `p-${p.id}`, value: p.text, 'aria-label': `Point ${pi + 1} under ${it.title}`,
@@ -118,7 +129,7 @@ function agenda(s, app) {
           } }),
         button('✕', () => edit(it.id, x => { x.points = x.points.filter(q => q.id !== p.id); }), 'small ghost', { 'aria-label': `Remove point ${pi + 1}` })))),
       it.role === 'next' ? h('small', { class: 'hint', 'data-titlecase': 'off' }, 'The next meeting\'s date fills in here from Next Meeting below.') : null,
-      h('div', { class: 'row' }, button('+ Add Point', () => addPoint(app, it.id), 'small ghost'))));
+      h('div', { class: 'row add-point' }, button('+ Add Point', () => addPoint(app, it.id), 'small ghost'))));
   });
 
   const addTag = h('select', { 'aria-label': 'Tag for the new item', k: 'newtag' }, tagOptions('new'));
@@ -126,7 +137,8 @@ function agenda(s, app) {
     h('div', { class: 'allot' },
       h('span', { class: 'big', text: `${sch.total}` }),
       h('div', {}, h('b', { text: 'Minutes In All' }), h('div', { class: 'muted' },
-        sch.end ? `${clock12(s.meeting.time)} to about ${clock12(sch.end)}` : 'Set a start time to see each item\'s clock time.'))),
+        sch.end ? `${clock12(s.meeting.time)} to about ${clock12(sch.end)}` : 'Set a start time to see each item\'s clock time.'),
+        sch.pastMidnight ? h('div', { class: 'warn-text', role: 'status', text: 'This plan runs past midnight. Check the minutes on each item.' }) : null)),
     h('h2', { text: 'Agenda' }),
     h('ol', { class: 'items' }, cards),
     h('div', { class: 'row add-item' },
@@ -183,8 +195,8 @@ function tagsPanel(s, update) {
       h('thead', {}, h('tr', {}, ['Tag', 'Base Min', 'Per Point', 'At Next Meeting', ''].map(t => h('th', { text: t })))),
       h('tbody', {}, s.tags.map(t => h('tr', {},
         h('td', {}, h('input', { type: 'text', value: t.name, k: `tn-${t.id}`, 'aria-label': 'Tag name', onchange: e => set(t.id, 'name', e.target.value) })),
-        h('td', { 'data-label': 'Base Min' }, h('input', { type: 'number', min: 0, value: t.base, k: `tb-${t.id}`, 'aria-label': `${t.name} base minutes`, onchange: e => set(t.id, 'base', Math.max(0, Math.round(Number(e.target.value) || 0))) })),
-        h('td', { 'data-label': 'Per Point' }, h('input', { type: 'number', min: 0, value: t.perPoint, k: `tp-${t.id}`, 'aria-label': `${t.name} minutes per point`, onchange: e => set(t.id, 'perPoint', Math.max(0, Math.round(Number(e.target.value) || 0))) })),
+        h('td', { 'data-label': 'Base Min' }, h('input', { type: 'number', min: 0, value: t.base, k: `tb-${t.id}`, 'aria-label': `${t.name} base minutes`, onchange: e => set(t.id, 'base', Math.min(MAX_MINUTES, Math.max(0, Math.round(Number(e.target.value) || 0)))) })),
+        h('td', { 'data-label': 'Per Point' }, h('input', { type: 'number', min: 0, value: t.perPoint, k: `tp-${t.id}`, 'aria-label': `${t.name} minutes per point`, onchange: e => set(t.id, 'perPoint', Math.min(MAX_MINUTES, Math.max(0, Math.round(Number(e.target.value) || 0)))) })),
         h('td', { 'data-label': 'At Next Meeting' }, h('select', { k: `tg-${t.id}`, 'aria-label': `${t.name}: what happens at the next meeting`, onchange: e => set(t.id, 'group', e.target.value) },
           GROUPS.map(([v, l]) => h('option', { value: v, text: l, selected: v === t.group })))),
         h('td', {}, s.items.some(i => i.tag === t.id) ? null :
@@ -193,14 +205,19 @@ function tagsPanel(s, update) {
     h('p', { class: 'hint', text: 'A tag in use can\'t be removed; change those items\' tags first.' }));
 }
 
-function files(s, { update, replaceState }) {
-  const fname = (s.meeting.county ? s.meeting.county.toLowerCase() + '-' : '') + (s.meeting.date || 'agenda');
-  const picker = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', id: 'open-file',
+// A real button (so screen readers call it one) that opens a hidden file picker.
+function openFile(replaceState) {
+  const picker = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', tabindex: -1, 'aria-hidden': 'true',
     onchange: async e => {
       const f = e.target.files[0];
       if (!f) return;
       try { replaceState(importJson(await f.text())); } catch (err) { alert(err.message); }
     } });
+  return [button('Open An Agenda File (JSON)', () => picker.click()), picker];
+}
+
+function files(s, { update, replaceState }) {
+  const fname = (s.meeting.county ? s.meeting.county.toLowerCase() + '-' : '') + (s.meeting.date || 'agenda');
   return h('section', { class: 'panel' },
     h('h2', { text: 'Save, Reuse & Start Again' }),
     h('p', { class: 'muted' }, 'Your agenda saves on this device as you type. To share it with members, download it as a PDF, or as a Word file to edit in Google Docs or Word.'),
@@ -210,8 +227,7 @@ function files(s, { update, replaceState }) {
     h('p', { class: 'muted' }, 'The agenda file (JSON) opens only here, in the Agenda Builder. Save it to keep a copy, to hand the agenda to another officer, or to open it on another device.'),
     h('div', { class: 'row' },
       button('Save Agenda File (JSON)', () => download(`sclp-agenda-${fname}.json`, exportJson(s))),
-      h('label', { class: 'btn', for: 'open-file', tabindex: 0, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') picker.click(); } }, 'Open An Agenda File (JSON)'),
-      picker),
+      openFile(replaceState)),
     h('h3', { text: 'Next Meeting\'s Agenda' }),
     h('p', { class: 'muted' }, 'Copies this agenda for the next meeting: unfinished New Business moves to Old Business, finished business and announcements drop off, and Approval Of Minutes names this meeting. Download this meeting\'s minutes first.'),
     h('div', { class: 'row' },
