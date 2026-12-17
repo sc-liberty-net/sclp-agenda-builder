@@ -1,13 +1,15 @@
 // Keeps the agenda builder working with no Wi-Fi once it has been opened.
 // Bump CACHE on every release so devices pick up the new files.
-const CACHE = 'sclp-agenda-v5';
+const CACHE = 'sclp-agenda-v7';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/agenda.css', 'css/print.css',
   'js/app.js', 'js/dom.js', 'js/store.js', 'js/agenda.js', 'js/templates.js', 'js/data/counties.js', 'js/reorder.js',
+  'js/docmodel.js', 'js/pdf.js', 'js/docx.js', 'js/downloads.js', 'js/data/outfit-metrics.js',
   'js/views/plan.js', 'js/views/notice.js', 'js/views/live.js', 'js/views/minutes.js',
   'assets/sclp-logo-darkbg.png', 'assets/icon-192.png', 'assets/icon-512.png',
   'favicon.ico', 'assets/favicon-32.png', 'assets/apple-touch-icon.png',
+  'assets/fonts/Outfit-Regular.ttf', 'assets/fonts/Outfit-SemiBold.ttf',
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

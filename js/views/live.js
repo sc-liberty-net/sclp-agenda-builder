@@ -53,7 +53,7 @@ function jump(st, i) {
   st.live.current = i;
   const id = st.items[i].id;
   if (!st.live.stamps[id]) st.live.stamps[id] = nowHHMM();
-  // Reaching Adjournment adjourns the meeting, even if a social hour follows it.
+  // Reaching Adjournment adjourns the meeting, even if items were placed after it.
   if (st.items[i].role === 'close' && !st.live.endedAt) st.live.endedAt = st.live.stamps[id];
 }
 

@@ -24,7 +24,6 @@ export const DEFAULT_TAGS = [
   { id: 'announce', name: 'Announcements', base: 1, perPoint: 1, group: 'announce' },
   { id: 'public', name: 'Public Comment', base: 10, perPoint: 2, group: 'other' },
   { id: 'action', name: 'Action Hour', base: 60, perPoint: 0, group: 'other' },
-  { id: 'social', name: 'Social Hour', base: 60, perPoint: 0, group: 'other' },
 ];
 
 let n = 0;
@@ -54,7 +53,7 @@ export const TEMPLATES = {
   },
   meetup: {
     label: 'County Meetup',
-    note: 'A shorter business meeting, then an hour to get work done and an hour to socialize.',
+    note: 'A shorter business meeting with an Action Hour to get work done in the room.',
     items: () => [
       item('Call To Order', 'procedure', [], 'open'),
       item('Approval Of Agenda', 'procedure'),
@@ -67,7 +66,6 @@ export const TEMPLATES = {
       item('Action Hour', 'action', ['Emails, calls, posts: tasks done in the room']),
       item('Call Of Next Meeting', 'procedure', [], 'next'),
       item('Adjournment', 'procedure', [], 'close'),
-      item('Social Hour', 'social', ['Open forum, Q&A, food and conversation']),
     ],
   },
   blank: {

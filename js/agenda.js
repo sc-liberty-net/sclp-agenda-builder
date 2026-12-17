@@ -99,7 +99,7 @@ export function orgName(m) {
   return m.county ? `Libertarian Party of ${m.county} County` : 'South Carolina Libertarian Party';
 }
 
-function nextLine(m) {
+export function nextLine(m) {
   const n = m.next || {};
   if (!n.date) return '';
   return [when(n.date, n.time), n.place].filter(Boolean).join(' — ');

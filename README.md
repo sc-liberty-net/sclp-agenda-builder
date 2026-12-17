@@ -4,8 +4,8 @@ Build a South Carolina Libertarian Party county meeting agenda in a few minutes,
 24-hour notice, run the meeting from it, and leave with the minutes. A companion to the
 [SCLP County Organizer](https://sc-liberty-net.github.io/sclp-county-organizer/), in the same style.
 
-- **Agenda:** start from the County Committee order, a County Meetup (business, then Action Hour and
-  Social Hour), or a blank page. Each item's time comes from its tag: base minutes plus minutes per
+- **Agenda:** start from the County Committee order, a County Meetup (business with an Action Hour),
+  or a blank page. Each item's time comes from its tag: base minutes plus minutes per
   bullet point. Every item shows its clock time once a start time is set.
 - **Notice:** shows the deadline 24 hours before the meeting (SCLP Rule 3 §4(g)) and opens an email
   to the committee with the agenda in it. Prints a clean one-page agenda.

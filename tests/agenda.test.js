@@ -161,6 +161,13 @@ test('minutes record real start times, notes, motions and attendance', () => {
   assert.match(m, /adjourned at 7:40 PM/);
 });
 
+test('the meetup layout ends at Adjournment: a social hour follows the meeting, not on its agenda', () => {
+  const s = fromTemplate(newState(), 'meetup');
+  assert.equal(s.items.at(-1).title, 'Adjournment');
+  assert.ok(!s.items.some(it => /social/i.test(it.title)));
+  assert.ok(!DEFAULT_TAGS.some(t => t.id === 'social'));
+});
+
 test('moving an item puts it at the new place and keeps the rest in order', () => {
   const ids = items => items.map(x => x.id).join('');
   const list = ['a', 'b', 'c', 'd'].map(id => ({ id }));

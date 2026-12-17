@@ -5,6 +5,8 @@ import { TEMPLATES, fromTemplate, item, point, newId } from '../templates.js';
 import { schedule, itemMinutes, clock12, rollover, prettyDate, insertAt, moveItem } from '../agenda.js';
 import { exportJson, importJson, newState } from '../store.js';
 import { startDrag, snapshot, slideFrom } from '../reorder.js';
+import { agendaBlocks, fileName } from '../docmodel.js';
+import { savePdf, saveDocx } from '../downloads.js';
 
 const GROUPS = [['other', 'Stays As Is'], ['new', 'New Business'], ['old', 'Old Business'], ['announce', 'Cleared Each Meeting']];
 
@@ -198,18 +200,22 @@ function files(s, { update, replaceState }) {
     } });
   return h('section', { class: 'panel' },
     h('h2', { text: 'Save, Reuse & Start Again' }),
-    h('p', { class: 'muted' }, 'Your agenda saves on this device as you type. Download the file to keep a copy, share it with another officer, or open it on another device.'),
+    h('p', { class: 'muted' }, 'Your agenda saves on this device as you type. To share it with members, download it as a PDF, or as a Word file to edit in Google Docs or Word.'),
     h('div', { class: 'row' },
-      button('Download Agenda File', () => download(`sclp-agenda-${fname}.json`, exportJson(s))),
-      h('label', { class: 'btn', for: 'open-file', tabindex: 0, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') picker.click(); } }, 'Open An Agenda File'),
+      button('Download Agenda (PDF)', e => savePdf(agendaBlocks(s), fileName('agenda', s.meeting, 'pdf'), e.currentTarget)),
+      button('Download Agenda (Word)', () => saveDocx(agendaBlocks(s), fileName('agenda', s.meeting, 'docx')))),
+    h('p', { class: 'muted' }, 'The agenda file (JSON) opens only here, in the Agenda Builder. Save it to keep a copy, to hand the agenda to another officer, or to open it on another device.'),
+    h('div', { class: 'row' },
+      button('Save Agenda File (JSON)', () => download(`sclp-agenda-${fname}.json`, exportJson(s))),
+      h('label', { class: 'btn', for: 'open-file', tabindex: 0, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') picker.click(); } }, 'Open An Agenda File (JSON)'),
       picker),
     h('h3', { text: 'Next Meeting\'s Agenda' }),
     h('p', { class: 'muted' }, 'Copies this agenda for the next meeting: unfinished New Business moves to Old Business, finished business and announcements drop off, and Approval Of Minutes names this meeting. Download this meeting\'s minutes first.'),
     h('div', { class: 'row' },
       button('Make Next Meeting\'s Agenda ▶', () => {
         if (!s.meeting.next.date && !confirm('No next meeting date is set. Make the next agenda anyway?')) return;
-        if (confirm(`Replace ${prettyDate(s.meeting.date, false) || 'this meeting'}'s agenda, notes and minutes with the next meeting's agenda? Download the file and minutes first if you need them.`)) replaceState(rollover(s));
+        if (confirm(`Replace ${prettyDate(s.meeting.date, false) || 'this meeting'}'s agenda, notes and minutes with the next meeting's agenda? Save the agenda file and download the minutes first if you need them.`)) replaceState(rollover(s));
       }),
       button('Change Layout', () => { if (confirm('Replace every item with a fresh standard layout? Meeting details stay.')) update(st => { st.items = []; }); }, 'ghost'),
-      button('Start Over', () => { if (confirm('Clear everything on this device? Download the file first if you need it.')) replaceState(newState()); }, 'ghost')));
+      button('Start Over', () => { if (confirm('Clear everything on this device? Save the agenda file (JSON) first if you need it.')) replaceState(newState()); }, 'ghost')));
 }

@@ -2,12 +2,16 @@
 import { h, button, download, quietly } from '../dom.js';
 import { minutesText } from '../agenda.js';
 import { copyText } from './notice.js';
+import { minutesBlocks, fileName } from '../docmodel.js';
+import { savePdf, saveDocx } from '../downloads.js';
 
 export function render(root, s, { update, go }) {
   const generated = minutesText(s);
   const text = s.minutesOverride ?? generated;
   const edited = s.minutesOverride !== null && s.minutesOverride !== generated;
   const fname = `minutes-${s.meeting.county ? s.meeting.county.toLowerCase() + '-' : ''}${s.meeting.date || 'meeting'}.txt`;
+  // What's in the box right now: a click can land before the redraw that saves the last edit.
+  const current = () => document.getElementById('minutes')?.value ?? text;
 
   root.append(h('div', { class: 'page narrow' },
     h('section', { class: 'panel minutes-panel' },
@@ -16,7 +20,9 @@ export function render(root, s, { update, go }) {
       h('p', { class: 'say' }, h('span', { text: 'DON\'T LOSE THEM' }),
         'Download the minutes before you leave, and email a copy to the chair. Rule 3 §4(f) asks for the record in duplicate: one copy for the Chair, one for the Secretary.'),
       h('div', { class: 'row' },
-        button('Download Minutes', () => download(fname, text, 'text/plain'), 'primary'),
+        button('Download Minutes (PDF)', e => savePdf(minutesBlocks(current()), fileName('minutes', s.meeting, 'pdf'), e.currentTarget), 'primary'),
+        button('Download Minutes (Word)', () => saveDocx(minutesBlocks(current()), fileName('minutes', s.meeting, 'docx'))),
+        button('Download Minutes (Text)', () => download(fname, current(), 'text/plain')),
         h('a', { class: 'btn', target: '_blank', rel: 'noopener',
           href: `mailto:?subject=${encodeURIComponent('Minutes: ' + (s.meeting.title || 'Meeting') + (s.meeting.date ? ' ' + s.meeting.date : ''))}&body=${encodeURIComponent(text)}` }, 'Email A Copy ↗'),
         button('Copy', e => copyText(text, e.currentTarget)),

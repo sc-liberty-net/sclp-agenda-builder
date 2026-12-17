@@ -1,6 +1,8 @@
 // Notice tab: the 24-hour deadline, the email to the committee, and the printable agenda.
 import { h, field, button, badge } from '../dom.js';
 import { agendaText, noticeStatus, when, orgName, schedule, clock12, people, filled } from '../agenda.js';
+import { agendaBlocks, fileName } from '../docmodel.js';
+import { savePdf, saveDocx } from '../downloads.js';
 
 const fmt = d => d.toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -42,7 +44,10 @@ export function render(root, s, { update, go }) {
         h('a', { class: 'btn primary', href: mailto, target: '_blank', rel: 'noopener' }, 'Email The Notice ↗'),
         button('Copy Agenda Text', e => copyText(noticeBody(s), e.currentTarget)),
         button('Print Agenda', () => window.print())),
-      h('p', { class: 'hint', text: 'Email opens in your mail app with the agenda already in it. Bring printed copies too: Approval Of Agenda is the first vote.' })),
+      h('div', { class: 'row' },
+        button('Download Agenda (PDF)', e => savePdf(agendaBlocks(s), fileName('agenda', m, 'pdf'), e.currentTarget)),
+        button('Download Agenda (Word)', () => saveDocx(agendaBlocks(s), fileName('agenda', m, 'docx')))),
+      h('p', { class: 'hint', text: 'Email opens in your mail app with the agenda already in it. The PDF is for sharing as it is; the Word file opens in Google Docs or Word for editing. Bring printed copies too: Approval Of Agenda is the first vote.' })),
     agendaDoc(s),
     h('div', { class: 'actions' },
       button('◀ Back To Agenda', () => go('plan'), 'ghost'),
