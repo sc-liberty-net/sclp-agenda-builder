@@ -1,7 +1,7 @@
 // Meeting tab: run the meeting on the night. Each item is stamped with the clock time
 // it starts; notes, finished points and motions go straight into the minutes.
 import { h, field, checkbox, quietly, button, nowHHMM } from '../dom.js';
-import { schedule, clock12, itemMinutes, quorumNeeded, people, motionLine, filled } from '../agenda.js';
+import { schedule, clock12, itemMinutes, quorumNeeded, people, motionLine, filled, liveIndex, setLive } from '../agenda.js';
 
 const minsSince = hhmm => {
   const [h_, m] = hhmm.split(':').map(Number);
@@ -37,9 +37,9 @@ function rail(s, { update }) {
   const L = s.live, sch = schedule(s.items, s.tags, s.meeting.time);
   const open = h('aside', { class: 'rail' });
   const bar = h('button', { type: 'button', class: 'railbar', onclick: () => open.classList.toggle('open') },
-    h('span', { text: L.startedAt ? `${L.current + 1}. ${s.items[L.current]?.title || ''}` : 'Agenda' }), h('span', { text: 'All Items ▼' }));
+    h('span', { text: L.startedAt ? `${liveIndex(s) + 1}. ${s.items[liveIndex(s)]?.title || ''}` : 'Agenda' }), h('span', { text: 'All Items ▼' }));
   open.append(bar, h('ol', {}, s.items.map((it, i) => {
-    const cls = L.startedAt && i === L.current ? 'now' : L.stamps[it.id] ? 'done' : '';
+    const cls = L.startedAt && i === liveIndex(s) ? 'now' : L.stamps[it.id] ? 'done' : '';
     return h('li', { class: cls }, h('button', { type: 'button',
       onclick: () => update(st => { if (!st.live.startedAt) return; jump(st, i); }) },
       h('span', { class: 'n', text: i + 1 }),
@@ -50,7 +50,7 @@ function rail(s, { update }) {
 }
 
 function jump(st, i) {
-  st.live.current = i;
+  setLive(st, i);
   const id = st.items[i].id;
   if (!st.live.stamps[id]) st.live.stamps[id] = nowHHMM();
   // Reaching Adjournment adjourns the meeting, even if items were placed after it.
@@ -83,14 +83,14 @@ function opening(s, { update }) {
     h('div', { class: 'actions' }, h('span'),
       button('Call To Order Now', () => update(st => {
         const t = nowHHMM();
-        st.live.startedAt = t; st.live.current = 0; st.live.stamps[st.items[0].id] = t;
+        st.live.startedAt = t; setLive(st, 0); st.live.stamps[st.items[0].id] = t;
         window.scrollTo(0, 0);
       }), 'primary')),
   ];
 }
 
 function current(s, { update, go }) {
-  const L = s.live, i = Math.min(L.current, s.items.length - 1), it = s.items[i];
+  const L = s.live, i = liveIndex(s), it = s.items[i];
   const last = i === s.items.length - 1;
   const edit = fn => update(st => fn(st.items[i], st));
   const motions = L.motions[it.id] || [];
@@ -128,7 +128,7 @@ function current(s, { update, go }) {
           button('Remove Motion', () => update(st => { st.live.motions[it.id].splice(mi, 1); }), 'small ghost')))),
       button('+ Add Motion', () => update(st => { (st.live.motions[it.id] ||= []).push({ text: '', by: '', second: '', result: '' }); }), 'small')),
     h('div', { class: 'actions' },
-      button('◀ Previous', () => update(st => { st.live.current = Math.max(0, i - 1); }), 'ghost', { disabled: i === 0 }),
+      button('◀ Previous', () => update(st => setLive(st, Math.max(0, i - 1))), 'ghost', { disabled: i === 0 }),
       last
         ? button(L.endedAt ? 'Go To Minutes ▶' : 'Adjourn Now', () => {
           if (!L.endedAt) update(st => { st.live.endedAt = nowHHMM(); });

@@ -12,6 +12,9 @@ export function render(root, s, { update, go }) {
   const fname = `minutes-${s.meeting.county ? s.meeting.county.toLowerCase() + '-' : ''}${s.meeting.date || 'meeting'}.txt`;
   // What's in the box right now: a click can land before the redraw that saves the last edit.
   const current = () => document.getElementById('minutes')?.value ?? text;
+  const mailtoFor = body => `mailto:?subject=${encodeURIComponent('Minutes: ' + (s.meeting.title || 'Meeting') + (s.meeting.date ? ' ' + s.meeting.date : ''))}&body=${encodeURIComponent(body)}`;
+  // The printed copy follows the box as you type, so Print never misses the last edit.
+  const printCopy = h('div', { class: 'print-only', text });
 
   root.append(h('div', { class: 'page narrow' },
     h('section', { class: 'panel minutes-panel' },
@@ -24,14 +27,14 @@ export function render(root, s, { update, go }) {
         button('Download Minutes (Word)', () => saveDocx(minutesBlocks(current()), fileName('minutes', s.meeting, 'docx'))),
         button('Download Minutes (Text)', () => download(fname, current(), 'text/plain')),
         h('a', { class: 'btn', target: '_blank', rel: 'noopener',
-          href: `mailto:?subject=${encodeURIComponent('Minutes: ' + (s.meeting.title || 'Meeting') + (s.meeting.date ? ' ' + s.meeting.date : ''))}&body=${encodeURIComponent(text)}` }, 'Email A Copy ↗'),
-        button('Copy', e => copyText(text, e.currentTarget)),
+          href: mailtoFor(text), onclick: e => { e.currentTarget.href = mailtoFor(current()); } }, 'Email A Copy ↗'),
+        button('Copy', e => copyText(current(), e.currentTarget)),
         button('Print', () => window.print())),
       h('label', { for: 'minutes', class: 'visually-hidden', text: 'Minutes Text' }),
       h('textarea', { id: 'minutes', k: 'minutes', value: text, spellcheck: 'true',
-        oninput: e => quietly(() => update(st => { st.minutesOverride = e.target.value; })),
+        oninput: e => { printCopy.textContent = e.target.value; quietly(() => update(st => { st.minutesOverride = e.target.value; })); },
         onchange: e => update(st => { st.minutesOverride = e.target.value; }) }),
-      h('div', { class: 'print-only', text }),
+      printCopy,
       edited ? h('div', { class: 'row' },
         h('small', { class: 'hint', text: 'You\'ve edited this draft, so changes made on the Meeting tab no longer flow in.' }),
         button('Rebuild From The Meeting', () => { if (confirm('Throw away your edits and rebuild the minutes from the meeting record?')) update(st => { st.minutesOverride = null; }); }, 'small ghost')) : null),

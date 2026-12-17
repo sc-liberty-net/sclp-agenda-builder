@@ -23,7 +23,14 @@ export function render(root, s, { update, go }) {
   const m = s.meeting, st = noticeStatus(m);
   const subject = `${m.county ? m.county + ' County: ' : ''}${m.title || 'Meeting'} — ${when(m.date, m.time)}`;
   const to = people(m.recipients).join(',');
-  const mailto = `mailto:?bcc=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(noticeBody(s))}`;
+  const mailtoFor = list => `mailto:?bcc=${encodeURIComponent(list)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(noticeBody(s))}`;
+  const mailto = mailtoFor(to);
+  // Addresses typed and then clicked straight away aren't saved into the page yet,
+  // so the link is rebuilt from the box at the moment of the click.
+  const freshMailto = e => {
+    const box = document.querySelector('[data-k="recipients"]');
+    if (box) e.currentTarget.href = mailtoFor(people(box.value).join(','));
+  };
 
   const status = {
     unset: [badge('warn', 'No Date Yet'), 'Set the date and start time on the Agenda tab to see the notice deadline.'],
@@ -41,7 +48,7 @@ export function render(root, s, { update, go }) {
         { k: 'recipients', multiline: true, rows: 3, wide: true, placeholder: 'chair@example.com, secretary@example.com, …',
           hint: 'Separate with commas or new lines. They go in Bcc so members don\'t see each other\'s addresses. Email counts as written notice (Rule 2 §4).' }),
       h('div', { class: 'row' },
-        h('a', { class: 'btn primary', href: mailto, target: '_blank', rel: 'noopener' }, 'Email The Notice ↗'),
+        h('a', { class: 'btn primary', href: mailto, target: '_blank', rel: 'noopener', onclick: freshMailto }, 'Email The Notice ↗'),
         button('Copy Agenda Text', e => copyText(noticeBody(s), e.currentTarget)),
         button('Print Agenda', () => window.print())),
       h('div', { class: 'row' },

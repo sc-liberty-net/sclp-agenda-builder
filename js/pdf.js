@@ -39,18 +39,18 @@ function pdfString(text) {
 }
 
 // Split text into lines no wider than `max`, breaking at spaces (or inside a word too long to fit).
-function wrap(text, font, size, max) {
+function wrap(text, font, size, max, spacing = 0) {
   const lines = [];
   let line = '';
   for (const word of String(text).split(/\s+/).filter(Boolean)) {
     const tryLine = line ? `${line} ${word}` : word;
-    if (widthOf(tryLine, font, size) <= max) { line = tryLine; continue; }
+    if (widthOf(tryLine, font, size, spacing) <= max) { line = tryLine; continue; }
     if (line) lines.push(line);
     line = '';
     let rest = word;
-    while (widthOf(rest, font, size) > max) {
+    while (widthOf(rest, font, size, spacing) > max) {
       let n = rest.length - 1;
-      while (n > 1 && widthOf(rest.slice(0, n), font, size) > max) n--;
+      while (n > 1 && widthOf(rest.slice(0, n), font, size, spacing) > max) n--;
       lines.push(rest.slice(0, n));
       rest = rest.slice(n);
     }
@@ -80,8 +80,8 @@ function layout(blocks) {
   newPage();
   let items = 0;
   for (const b of blocks) {
-    if (b.t === 'kicker') line(b.text.toUpperCase(), { size: 9, color: MUTED, align: 'center', spacing: 1.2, lh: 16 });
-    else if (b.t === 'org') line(b.text.toUpperCase(), { font: 'B', size: 9.5, color: MUTED, align: 'center', spacing: 1.1, lh: 18 });
+    if (b.t === 'kicker') for (const l of wrap(b.text.toUpperCase(), 'R', 9, WIDTH, 1.2)) line(l, { size: 9, color: MUTED, align: 'center', spacing: 1.2, lh: 16 });
+    else if (b.t === 'org') for (const l of wrap(b.text.toUpperCase(), 'B', 9.5, WIDTH, 1.1)) line(l, { font: 'B', size: 9.5, color: MUTED, align: 'center', spacing: 1.1, lh: 18 });
     else if (b.t === 'title') { y -= 2; for (const l of wrap(b.text, 'B', 22, WIDTH)) line(l, { font: 'B', size: 22, align: 'center', lh: 28 }); y -= 2; }
     else if (b.t === 'center') for (const l of wrap(b.text, 'R', 11, WIDTH)) line(l, { size: 11, align: 'center', lh: 15.5 });
     else if (b.t === 'rule') { y -= 8; room(4); rule(MARGIN, RIGHT, y, NAVY, 1.5); y -= 12; }
@@ -110,7 +110,7 @@ function layout(blocks) {
         line(l, { x: tx, font, size, lh: 15 });
       });
     } else if (b.t === 'gap') y -= 8;
-    else if (b.t === 'end') { y -= 10; line(b.text, { size: 10, color: MUTED, align: 'right' }); }
+    else if (b.t === 'end') { y -= 10; for (const l of wrap(b.text, 'R', 10, WIDTH)) line(l, { size: 10, color: MUTED, align: 'right', lh: 14 }); }
   }
   pages.forEach((p, i) => {
     const label = `Page ${i + 1} of ${pages.length}`;

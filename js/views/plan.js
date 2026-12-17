@@ -91,7 +91,7 @@ function agenda(s, app) {
         h('label', { class: 'mins' },
           h('input', { type: 'number', min: 0, inputmode: 'numeric', k: `m-${it.id}`, value: Number.isFinite(it.mins) ? it.mins : '', placeholder: String(auto),
             'aria-label': `Item ${i + 1} minutes (blank = ${auto} from tag)`,
-            onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); }) }),
+            onchange: e => edit(it.id, x => { x.mins = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); }) }),
           h('span', { text: 'Min' }))),
       h('div', { class: 'item-body' }, h('div', { class: 'item-head' },
         h('input', { type: 'text', class: 'title-in', k: `t-${it.id}`, value: it.title, 'aria-label': `Item ${i + 1} title`,
@@ -171,17 +171,20 @@ function nextMeeting(s, update) {
       field('Place (If Different)', n.place, set('place'), { k: 'n-place', wide: true })));
 }
 
+// Tags & Times stays open across the redraw after each edit, until it's closed.
+let tagsOpen = false;
+
 function tagsPanel(s, update) {
   const set = (id, k, v) => update(st => { const t = st.tags.find(x => x.id === id); if (t) t[k] = v; });
-  return h('details', { class: 'panel tags' },
+  return h('details', { class: 'panel tags', open: tagsOpen, ontoggle: e => { tagsOpen = e.target.open; } },
     h('summary', {}, h('h2', { text: 'Tags & Times' })),
     h('p', { class: 'muted' }, 'An item\'s time = the tag\'s base minutes + minutes for each bullet point. Change the numbers to suit your county; every item using the tag updates.'),
     h('table', { class: 'people tagtable' },
       h('thead', {}, h('tr', {}, ['Tag', 'Base Min', 'Per Point', 'At Next Meeting', ''].map(t => h('th', { text: t })))),
       h('tbody', {}, s.tags.map(t => h('tr', {},
         h('td', {}, h('input', { type: 'text', value: t.name, k: `tn-${t.id}`, 'aria-label': 'Tag name', onchange: e => set(t.id, 'name', e.target.value) })),
-        h('td', { 'data-label': 'Base Min' }, h('input', { type: 'number', min: 0, value: t.base, k: `tb-${t.id}`, 'aria-label': `${t.name} base minutes`, onchange: e => set(t.id, 'base', Math.max(0, Number(e.target.value) || 0)) })),
-        h('td', { 'data-label': 'Per Point' }, h('input', { type: 'number', min: 0, value: t.perPoint, k: `tp-${t.id}`, 'aria-label': `${t.name} minutes per point`, onchange: e => set(t.id, 'perPoint', Math.max(0, Number(e.target.value) || 0)) })),
+        h('td', { 'data-label': 'Base Min' }, h('input', { type: 'number', min: 0, value: t.base, k: `tb-${t.id}`, 'aria-label': `${t.name} base minutes`, onchange: e => set(t.id, 'base', Math.max(0, Math.round(Number(e.target.value) || 0))) })),
+        h('td', { 'data-label': 'Per Point' }, h('input', { type: 'number', min: 0, value: t.perPoint, k: `tp-${t.id}`, 'aria-label': `${t.name} minutes per point`, onchange: e => set(t.id, 'perPoint', Math.max(0, Math.round(Number(e.target.value) || 0))) })),
         h('td', { 'data-label': 'At Next Meeting' }, h('select', { k: `tg-${t.id}`, 'aria-label': `${t.name}: what happens at the next meeting`, onchange: e => set(t.id, 'group', e.target.value) },
           GROUPS.map(([v, l]) => h('option', { value: v, text: l, selected: v === t.group })))),
         h('td', {}, s.items.some(i => i.tag === t.id) ? null :

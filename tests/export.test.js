@@ -123,3 +123,19 @@ test('the Word file is a valid package that Google Docs and Word can open', () =
   assert.match(doc, /Main Library — Room 2/);
   assert.match(files['word/styles.xml'], /Outfit/);
 });
+
+test('no line of a PDF starts left of the margin, however long the heading lines are', () => {
+  const long = 'Minutes of the Executive Committee of the Libertarian Party of Richland County, Special Session';
+  const s = planned();
+  s.meeting.title = long;
+  s.meeting.place = long;
+  for (const pdf of [buildPdf(minutesBlocks(`${long}\n${long}\n${long}\n\nBody.`), fonts), buildPdf(agendaBlocks(s), fonts)]) {
+    const xs = [...latin1(pdf).matchAll(/Tc ([\d.-]+) [\d.-]+ Td/g)].map(m => Number(m[1]));
+    assert.ok(xs.length > 3);
+    xs.forEach(x => assert.ok(x >= 53.5, `text starts at x=${x}`));
+  }
+});
+
+test('a heading line starting "Minutes" in any case is read as the small heading', () => {
+  assert.equal(minutesBlocks('Minutes — Draft\nOrg\nTitle\n\nBody.')[0].t, 'kicker');
+});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   itemMinutes, addMinutes, clock12, schedule, noticeStatus, quorumNeeded,
-  agendaText, rollover, minutesText, insertAt, moveItem,
+  agendaText, rollover, minutesText, insertAt, moveItem, liveIndex, setLive,
 } from '../js/agenda.js';
 import { DEFAULT_TAGS, fromTemplate } from '../js/templates.js';
 import { newState } from '../js/store.js';
@@ -177,4 +177,33 @@ test('moving an item puts it at the new place and keeps the rest in order', () =
   assert.equal(ids(moveItem(list, 0, -1)), 'abcd', 'off the top: no change');
   assert.equal(ids(moveItem(list, 3, 4)), 'abcd', 'off the bottom: no change');
   assert.equal(ids(list), 'abcd', 'the original list is left alone');
+});
+
+test('the live meeting stays on its item when items are added or moved above it', () => {
+  const s = fromTemplate(newState(), 'committee');
+  setLive(s, 3);
+  const here = s.items[3].id;
+  s.items.splice(1, 0, { id: 'new', title: 'IT Report', tag: 'committee', mins: null, points: [] });
+  assert.equal(s.items[liveIndex(s)].id, here);
+  s.items = moveItem(s.items, liveIndex(s), 0);
+  assert.equal(s.items[liveIndex(s)].id, here);
+});
+
+test('a saved meeting from before items were tracked by id still opens on its item', () => {
+  const s = fromTemplate(newState(), 'committee');
+  s.live.current = 2;
+  delete s.live.currentId;
+  assert.equal(liveIndex(s), 2);
+  s.live.current = 99;
+  assert.equal(liveIndex(s), s.items.length - 1, 'never past the last item');
+});
+
+test('minutes with a decimal are rounded, so clock times stay whole minutes', () => {
+  assert.equal(addMinutes('19:00', 2.5), '19:03');
+  const it = { id: 'a', title: 'A', tag: 'new', mins: 2.4, points: [] };
+  assert.equal(itemMinutes(it, tags), 2);
+  const sch = schedule([it, { ...it, id: 'b' }], tags, '19:00');
+  assert.equal(sch.rows[1].start, '19:02');
+  assert.equal(sch.total, 4);
+  assert.equal(itemMinutes({ ...it, mins: null }, [{ id: 'new', base: 1.5, perPoint: 0 }]), 2);
 });

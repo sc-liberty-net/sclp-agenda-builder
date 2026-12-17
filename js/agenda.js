@@ -9,10 +9,10 @@ const UNTAGGED_MINUTES = 5;
 export const filled = it => (it.points || []).filter(p => (p.text || '').trim());
 
 export function itemMinutes(it, tags) {
-  if (Number.isFinite(it.mins) && it.mins >= 0) return it.mins;
+  if (Number.isFinite(it.mins) && it.mins >= 0) return Math.round(it.mins);
   const t = tags.find(x => x.id === it.tag);
   if (!t) return UNTAGGED_MINUTES;
-  return Number(t.base || 0) + Number(t.perPoint || 0) * filled(it).length;
+  return Math.round(Number(t.base || 0) + Number(t.perPoint || 0) * filled(it).length);
 }
 
 // Where a new item with this tag belongs: a committee report goes after the last
@@ -38,9 +38,22 @@ export function moveItem(items, from, to) {
   return out;
 }
 
+// Which item the live meeting is on. It is found by the item's id, so adding or moving
+// items on the Agenda tab mid-meeting doesn't move the meeting; the stored position is
+// the fallback for meetings saved before ids were kept, or if the item was removed.
+export function liveIndex(s) {
+  const L = s.live, byId = L.currentId ? s.items.findIndex(it => it.id === L.currentId) : -1;
+  return byId >= 0 ? byId : Math.max(0, Math.min(L.current || 0, s.items.length - 1));
+}
+
+export function setLive(st, i) {
+  st.live.current = i;
+  st.live.currentId = st.items[i]?.id || '';
+}
+
 export function addMinutes(hhmm, mins) {
   const [h, m] = hhmm.split(':').map(Number);
-  const t = ((h * 60 + m + mins) % 1440 + 1440) % 1440;
+  const t = ((h * 60 + m + Math.round(mins)) % 1440 + 1440) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
 

@@ -38,7 +38,7 @@ export function minutesBlocks(text) {
   const head = [];
   while (i < lines.length && lines[i].trim()) head.push(lines[i++].trim());
   head.forEach((line, n) => {
-    if (n === 0 && /^MINUTES\b/.test(line)) blocks.push({ t: 'kicker', text: line });
+    if (n === 0 && /^MINUTES\b/i.test(line)) blocks.push({ t: 'kicker', text: line });
     else if (n <= 1 && !blocks.some(b => b.t === 'org')) blocks.push({ t: 'org', text: line });
     else if (!blocks.some(b => b.t === 'title')) blocks.push({ t: 'title', text: line });
     else blocks.push({ t: 'center', text: line });

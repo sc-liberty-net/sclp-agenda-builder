@@ -4,7 +4,7 @@ import { DEFAULT_TAGS } from './templates.js';
 export const KEY = 'sclp-agenda-v1';
 
 export const emptyLive = () => ({
-  startedAt: '', endedAt: '', current: 0,
+  startedAt: '', endedAt: '', current: 0, currentId: '',
   stamps: {}, notes: {}, motions: {},
   present: '', members: 0, reduced: false,
 });

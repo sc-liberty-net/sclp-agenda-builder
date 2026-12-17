@@ -89,10 +89,22 @@ function errorPanel(root, err) {
       } }, 'Start Over')))));
 }
 
+const FOCUSABLE = 'button, a[href], summary, label[tabindex], input, select, textarea';
+const labelOf = el => el.getAttribute('aria-label') || el.textContent.trim();
+const sameControl = (el, m) => el.tagName === m.tag && labelOf(el) === m.label;
+function controlMark(el) {
+  const m = { tag: el.tagName, label: labelOf(el) };
+  m.n = [...document.getElementById('view').querySelectorAll(FOCUSABLE)].filter(x => sameControl(x, m)).indexOf(el);
+  return m.n >= 0 ? m : null;
+}
+
 export function render() {
   const active = document.activeElement;
   const k = active?.dataset?.k;
   const caret = k && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+  // A control without data-k (a ✕, a button) is found again by what it says and which
+  // one of those it was, so Tab after an edit carries on from there, not from the top.
+  const mark = !k && active && active !== document.body && document.getElementById('view')?.contains(active) ? controlMark(active) : null;
   const root = document.getElementById('view');
   try {
     renderHeader();
@@ -105,6 +117,10 @@ export function render() {
     return;
   }
   if (afterQueue.length) { runAfter(); return; }
+  if (mark) {
+    const el = [...root.querySelectorAll(FOCUSABLE)].filter(x => sameControl(x, mark))[mark.n];
+    el?.focus({ preventScroll: true });
+  }
   if (k) {
     const el = document.querySelector(`[data-k="${CSS.escape(k)}"]`);
     if (el) {

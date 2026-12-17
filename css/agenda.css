@@ -62,7 +62,7 @@ details.tags[open] summary::after { content: ' ▲'; }
 .agenda-doc .org { font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .agenda-doc h1 { margin: 4px 0 6px; }
 .agenda-doc > ol { list-style: none; margin: 0; padding: 0; counter-reset: ag; }
-.agenda-doc > ol > li { display: grid; grid-template-columns: 86px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--soft); counter-increment: ag; }
+.agenda-doc > ol > li { display: grid; grid-template-columns: 86px minmax(0, 1fr); overflow-wrap: anywhere; gap: 10px; padding: 8px 0; border-top: 1px solid var(--soft); counter-increment: ag; }
 .agenda-doc > ol > li b::before { content: counter(ag) ". "; }
 .agenda-doc .at { font-weight: 600; color: var(--muted); }
 .agenda-doc .len { color: var(--muted); font-size: 14px; }
@@ -94,5 +94,5 @@ details.tags[open] summary::after { content: ' ▲'; }
   .tagtable td { border: 0; padding: 0; width: auto !important; }
   .tagtable td:first-child, .tagtable td:nth-child(4) { grid-column: 1 / -1; }
   .tagtable td[data-label]::before { content: attr(data-label); display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
-  .agenda-doc > ol > li { grid-template-columns: 70px 1fr; }
+  .agenda-doc > ol > li { grid-template-columns: 70px minmax(0, 1fr); }
 }
