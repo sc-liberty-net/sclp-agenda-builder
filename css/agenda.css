@@ -22,6 +22,12 @@ input[type=url]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0
 .grip:hover, .grip:focus-visible { color: var(--ink); background: var(--soft); outline: none; box-shadow: 0 0 0 3px rgba(255,198,0,.55); }
 .item.dragging { border-color: var(--gold); box-shadow: 0 8px 24px rgba(0,38,62,.18); background: var(--panel); position: relative; z-index: 2; }
 .item.dragging .grip { cursor: grabbing; color: var(--ink); }
+/* While a card is dragged the others slide aside; the dragged one follows the pointer exactly. */
+.items.sorting { user-select: none; -webkit-user-select: none; }
+.items.sorting > .item { transition: transform .18s ease; }
+.items.sorting > .item.dragging { transition: none; }
+.item.settling { position: relative; z-index: 2; border-color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .items.sorting > .item { transition: none; } }
 .when { display: flex; flex-direction: column; gap: 6px; }
 .when-top { min-height: 46px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .num { font-weight: 600; font-size: 15px; color: var(--ink); min-width: 24px; }

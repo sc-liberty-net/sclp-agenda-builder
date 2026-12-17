@@ -4,59 +4,7 @@ import { COUNTIES } from '../data/counties.js';
 import { TEMPLATES, fromTemplate, item, point, newId } from '../templates.js';
 import { schedule, itemMinutes, clock12, rollover, prettyDate, insertAt, moveItem } from '../agenda.js';
 import { exportJson, importJson, newState } from '../store.js';
-
-// Drag an item by its handle. The card moves in the page as you drag and the numbers
-// follow; the agenda is saved and redrawn once, when you let go. A mouse grabs at once.
-// A finger must rest on the handle a moment first, so a stray touch never grabs a card.
-function startDrag(e, from, commit) {
-  if (e.button > 0) return;
-  const grip = e.currentTarget, li = grip.closest('.item'), list = li.parentElement;
-  const startY = e.clientY, home = li.nextElementSibling;
-  let started = false, timer = null, lastY = startY;
-  const renumber = () => [...list.children].forEach((x, n) => { const el = x.querySelector('.num'); if (el) el.textContent = `${n + 1}.`; });
-  // The browser's own scroll anchoring would chase the moving card, so it is off while dragging.
-  const begin = () => { started = true; li.classList.add('dragging'); document.documentElement.style.overflowAnchor = 'none'; navigator.vibrate?.(15); };
-  const mine = ev => ev.pointerId === e.pointerId;
-  const move = ev => {
-    if (!mine(ev)) return;
-    if (!started) { if (Math.abs(ev.clientY - startY) > 8) stop(); return; }
-    ev.preventDefault();
-    // Near the top or bottom edge, scroll the page the way the card is heading.
-    if (ev.clientY < 70 && ev.clientY < lastY) window.scrollBy(0, -14);
-    else if (ev.clientY > window.innerHeight - 70 && ev.clientY > lastY) window.scrollBy(0, 14);
-    lastY = ev.clientY;
-    const before = [...list.children].find(x => x !== li && ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
-    if (before) { if (li.nextElementSibling !== before) list.insertBefore(li, before); }
-    else if (list.lastElementChild !== li) list.append(li);
-    renumber();
-  };
-  const stop = () => {
-    clearTimeout(timer);
-    document.removeEventListener('pointermove', move);
-    document.removeEventListener('pointerup', done);
-    document.removeEventListener('pointercancel', cancel);
-  };
-  const done = ev => {
-    if (!mine(ev)) return;
-    stop();
-    if (!started) return;
-    li.classList.remove('dragging'); document.documentElement.style.overflowAnchor = '';
-    const to = [...list.children].indexOf(li);
-    if (to !== from) commit(to);
-  };
-  const cancel = ev => {
-    if (!mine(ev)) return;
-    stop();
-    if (!started) return;
-    li.classList.remove('dragging'); document.documentElement.style.overflowAnchor = '';
-    list.insertBefore(li, home);
-    renumber();
-  };
-  document.addEventListener('pointermove', move);
-  document.addEventListener('pointerup', done);
-  document.addEventListener('pointercancel', cancel);
-  if (e.pointerType === 'mouse') { e.preventDefault(); begin(); } else timer = setTimeout(begin, 250);
-}
+import { startDrag, snapshot, slideFrom } from '../reorder.js';
 
 const GROUPS = [['other', 'Stays As Is'], ['new', 'New Business'], ['old', 'Old Business'], ['announce', 'Cleared Each Meeting']];
 
@@ -120,7 +68,19 @@ function agenda(s, app) {
         onpointerdown: e => startDrag(e, i, to => moveTo(i, to)),
         onkeydown: e => {
           const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-          if (d) { e.preventDefault(); moveTo(i, i + d); }
+          if (!d) return;
+          e.preventDefault();
+          if (i + d < 0 || i + d >= s.items.length) return;
+          // Slide the cards to their new places, and keep the handle selected for the next press.
+          const before = snapshot(e.target.closest('.items'));
+          const k = e.target.dataset.k;
+          moveTo(i, i + d);
+          app.afterRender(() => {
+            slideFrom(before, document.querySelector('.items'));
+            const g = document.querySelector(`[data-k="${k}"]`);
+            g?.focus({ preventScroll: true });
+            g?.scrollIntoView({ block: 'nearest' });
+          });
         } }, '⠿'),
       h('div', { class: 'when' },
         h('div', { class: 'when-top' },
