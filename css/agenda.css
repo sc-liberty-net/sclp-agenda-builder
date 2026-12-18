@@ -54,6 +54,14 @@ input[type=url]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0
 .add-point { padding-left: 28px; }
 .points li { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .points .dot { color: var(--muted); }
+.points .grip { width: 26px; min-height: 40px; font-size: 18px; flex: none; }
+.points .clear { min-height: 40px; min-width: 38px; justify-content: center; font-size: 17px; }
+.points.sorting { user-select: none; -webkit-user-select: none; }
+.points.sorting > li { transition: transform .18s ease; }
+.points.sorting > li.dragging { transition: none; }
+.points > li.dragging, .points > li.settling { position: relative; z-index: 3; background: var(--panel); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,38,62,.18); }
+.points > li.dragging .grip { cursor: grabbing; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .points.sorting > li { transition: none; } }
 .points input { min-height: 40px; padding: 7px 10px; font-size: 16px; }
 .add-item { margin-top: 14px; }
 .add-item select { width: auto; min-width: 220px; }
@@ -102,7 +110,10 @@ details.tags[open] summary::after { content: ' ▲'; }
   .item-head { grid-template-columns: minmax(0, 1fr) auto; }
   .item-head .tag-in { grid-column: 1 / -1; }
   .item-head .remove { grid-row: 1; grid-column: 2; }
-  .points, .add-point { padding-left: 20px; }
+  .points, .add-point { padding-left: 8px; }
+  .points li { gap: 6px; }
+  .points .dot { display: none; }
+  .points .clear { padding: 6px 8px; }
   .add-item select { width: 100%; }
   .tagtable thead { display: none; }
   .tagtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }

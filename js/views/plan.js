@@ -61,7 +61,8 @@ function agenda(s, app) {
     ...s.tags.map(t => h('option', { value: t.id, text: t.name, selected: t.id === sel }))];
   const edit = (id, fn) => update(st => { const it = st.items.find(x => x.id === id); if (it) fn(it, st); });
   const moveTo = (from, to) => update(st => { st.items = moveItem(st.items, from, to); });
-  const flip = id => edit(id, x => { if (x.unit === 'h') delete x.unit; else x.unit = 'h'; });
+  const movePoint = (id, from, to) => edit(id, x => { x.points = moveItem(x.points, from, to); });
+  const flip = id =>edit(id, x => { if (x.unit === 'h') delete x.unit; else x.unit = 'h'; });
 
   const cards = s.items.map((it, i) => {
     const r = sch.rows[i];
@@ -114,6 +115,27 @@ function agenda(s, app) {
         button('✕', () => { if ((!(it.title || '').trim() && !filled(it).length) || confirm(filled(it).length ? `Remove "${it.title || `item ${i + 1}`}" and its points?` : `Remove "${it.title}"?`)) update(st => { st.items = st.items.filter(x => x.id !== it.id); }); },
           'small ghost remove', { 'aria-label': `Remove ${(it.title || '').trim() || `item ${i + 1}`}` })),
       h('ul', { class: 'points' }, it.points.map((p, pi) => h('li', {},
+        // A point moves only within its own item, by its handle or the arrow keys.
+        h('button', { type: 'button', class: 'grip', k: `pg-${p.id}`, title: 'Drag to move',
+          'aria-label': `Move point ${pi + 1} under ${it.title || `item ${i + 1}`}: drag, or press the up and down arrow keys`,
+          onpointerdown: e => startDrag(e, pi, to => movePoint(it.id, pi, to)),
+          onkeydown: e => {
+            const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+            if (!d) return;
+            e.preventDefault();
+            if (pi + d < 0 || pi + d >= it.points.length) return;
+            const before = snapshot(e.target.closest('.points'));
+            const k = e.target.dataset.k;
+            movePoint(it.id, pi, pi + d);
+            app.afterRender(() => {
+              const g = document.querySelector(`[data-k="${k}"]`);
+              slideFrom(before, g?.closest('.points'));
+              g?.focus({ preventScroll: true });
+              g?.scrollIntoView({ block: 'nearest' });
+              const say = document.getElementById('say');
+              if (say) say.textContent = `Point moved to number ${pi + d + 1} of ${it.points.length}.`;
+            });
+          } }, '⠿'),
         h('span', { class: 'dot', 'aria-hidden': 'true', text: '•' }),
         h('input', { type: 'text', k: `p-${p.id}`, value: p.text, 'aria-label': `Point ${pi + 1} under ${it.title}`,
           // Points are found by id, never by position, so a redraw can't send text to the wrong one.
@@ -121,12 +143,13 @@ function agenda(s, app) {
           // Enter fires one too, and a second redraw then would steal the cursor).
           oninput: e => quietly(() => setPoint(edit, it.id, p.id, e.target.value)),
           onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addPoint(app, it.id, p.id, e.target.value); } },
-          // A point left blank is tidied away when you move on from it.
-          onblur: e => {
-            if (live.drawing) return;
-            const blank = !e.target.value.trim();
-            edit(it.id, x => { if (blank) x.points = x.points.filter(q => q.id !== p.id); });
-          } }),
+          // Leaving a point redraws, so the item's time catches up. A blank point stays
+          // until you remove it with ✕; it adds no time and never prints.
+          onblur: () => { if (!live.drawing) edit(it.id, () => {}); } }),
+        button('⌫', () => {
+          edit(it.id, x => { const q = x.points.find(y => y.id === p.id); if (q) q.text = ''; });
+          app.afterRender(() => document.querySelector(`[data-k="p-${p.id}"]`)?.focus());
+        }, 'small ghost clear', { 'aria-label': `Clear point ${pi + 1}`, title: 'Clear' }),
         button('✕', () => edit(it.id, x => { x.points = x.points.filter(q => q.id !== p.id); }), 'small ghost', { 'aria-label': `Remove point ${pi + 1}` })))),
       it.role === 'next' ? h('small', { class: 'hint', 'data-titlecase': 'off' }, 'The next meeting\'s date fills in here from Next Meeting below.') : null,
       h('div', { class: 'row add-point' }, button('+ Add Point', () => addPoint(app, it.id), 'small ghost'))));
@@ -150,7 +173,7 @@ function agenda(s, app) {
         update(st => { st.items.splice(insertAt(st.items, st.tags, tag), 0, created); });
         app.afterRender(() => document.querySelector(`[data-k="t-${created.id}"]`)?.select());
       })),
-    h('p', { class: 'hint', text: 'A committee item goes in after the other reports; anything else after items with the same tag, or before Call Of Next Meeting. Drag ⠿ to move an item, or select ⠿ and use the arrow keys. Press Enter in a point to start the next one.' }));
+    h('p', { class: 'hint', text: 'A committee item goes in after the other reports; anything else after items with the same tag, or before Call Of Next Meeting. Drag ⠿ to move an item, or a point within its item, or select ⠿ and use the arrow keys. Press Enter in a point to start the next one.' }));
 }
 
 function setPoint(edit, itemId, pointId, text) {

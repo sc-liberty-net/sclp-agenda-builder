@@ -10,7 +10,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 
 export function startDrag(e, from, commit) {
   if (e.button > 0) return;
-  const grip = e.currentTarget, li = grip.closest('.item'), list = li.parentElement;
+  // The same handle works for an agenda card and for a bullet point inside one.
+  const grip = e.currentTarget, li = grip.closest('li'), list = li.parentElement;
   const cards = [...list.children];
   const startY = e.clientY, startScroll = window.scrollY;
   let started = false, timer = null, lastY = startY, target = from, boxes = [];
@@ -38,7 +39,7 @@ export function startDrag(e, from, commit) {
     });
     const order = cards.filter((c, k) => k !== from);
     order.splice(target, 0, li);
-    order.forEach((c, n) => { const el = c.querySelector('.num'); if (el) el.textContent = `${n + 1}.`; });
+    order.forEach((c, n) => { const el = c.querySelector(':scope > .when-top .num'); if (el) el.textContent = `${n + 1}.`; });
   };
 
   const onScroll = () => { if (started) layout(); };
@@ -97,7 +98,7 @@ export function startDrag(e, from, commit) {
     if (!started) return;
     li.classList.remove('dragging');
     li.classList.add('settling');
-    cards.forEach((c, k) => { c.style.transform = ''; const el = c.querySelector('.num'); if (el) el.textContent = `${k + 1}.`; });
+    cards.forEach((c, k) => { c.style.transform = ''; const el = c.querySelector(':scope > .when-top .num'); if (el) el.textContent = `${k + 1}.`; });
     setTimeout(tidy, reducedMotion() ? 0 : SETTLE_MS);
   };
 
@@ -111,7 +112,7 @@ export function startDrag(e, from, commit) {
 export function snapshot(list) {
   const at = new Map();
   for (const li of list?.children || []) {
-    const k = li.querySelector('.grip')?.dataset.k;
+    const k = li.querySelector(':scope > .grip')?.dataset.k;
     if (k) at.set(k, li.getBoundingClientRect().top);
   }
   return at;
@@ -121,7 +122,7 @@ export function snapshot(list) {
 export function slideFrom(before, list) {
   if (!list || reducedMotion()) return;
   for (const li of list.children) {
-    const old = before.get(li.querySelector('.grip')?.dataset.k);
+    const old = before.get(li.querySelector(':scope > .grip')?.dataset.k);
     if (old === undefined) continue;
     const dy = old - li.getBoundingClientRect().top;
     if (!dy) continue;
